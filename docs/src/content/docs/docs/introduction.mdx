@@ -1,0 +1,67 @@
+---
+title: Introduction
+description: What stackfork is, the five ideas behind it, and what a task looks like when your agent drives it.
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+stackfork runs every service of a multi-repo system on your machine, gives each task its own copy of it, and lets your coding agent drive it. It is a CLI, `sfk`, built on [Aspire](https://aspire.dev). You mostly talk to it through your agent or the [web UI](/stackfork/docs/web-ui/).
+
+## The problem it solves
+
+A feature rarely lives in one repo. It touches an API, a worker, a web client, and each of them needs some of the others running. You want one service local and the rest pointing at dev. A second task at the same time means a second copy of everything, fighting over the same ports.
+
+An agent in that world works half blind. It edits code in one checkout, and you copy logs from another window into the chat. stackfork puts the agent inside the environment the code runs in: it can start services, read their logs and traces, and switch a dependency between local and dev.
+
+## The mental model
+
+<CardGrid>
+<Card title="Stack" icon="list-format">
+A folder of config files: which repos, which services they run, which external systems those use. stackfork generates the Aspire AppHost from it. Your repos stay as they are.
+</Card>
+<Card title="Main" icon="laptop">
+The stack over your main checkouts, on its usual ports. Your primary task. Commands outside a workspace work against main.
+</Card>
+<Card title="Workspace" icon="seti:git">
+A fork of the stack for one task: a git worktree of every repo, a snapshot of the stack and its own window of ports, in `.workspaces/<id>/`.
+</Card>
+<Card title="Targets" icon="random">
+Where each dependency points: `local`, `dev`, `stage` or a name you define. You pick per service, per workspace, and the choice survives restarts.
+</Card>
+</CardGrid>
+
+**One workspace is one Aspire.** Each workspace runs its own AppHost with its own dashboard, so two tasks never share a process, a port or a log. Main is one more Aspire next to them.
+
+Nothing starts on its own. `sfk up` starts the AppHost, and you (or your agent) start the services the task needs. A service you never start costs nothing.
+
+## Who it is for
+
+- **Teams with many repos** that only make sense when several services run together.
+- **Legacy systems** with long-lived dev and stage environments, where running everything locally isn't an option.
+- **Mixed setups**: one dependency local, the rest on dev, switched in a second.
+- **Parallel work**: two or three tasks at once, each isolated.
+- **People building their own agent tooling**: every command speaks [`--json`](/stackfork/docs/guides/scripting/).
+
+stackfork is not a deployment tool and not a replacement for your CI. It changes nothing in your repos: a teammate without stackfork keeps running each service from the IDE.
+
+## How a task looks
+
+You talk to the agent. It runs `sfk`, and you see the result in the web UI or the [band](/stackfork/docs/band/) above the Claude Code prompt.
+
+1. **"Start task 142 in a new workspace."** The agent runs `sfk new 142-quote-filter`: a detached worktree of `api`, `quotes` and `web` at `origin/main`, and the port window 23100-23199.
+2. **"Bring it up and start the api."** `sfk up 142-quote-filter`, then `sfk aspire resource api start`. Only the services you start run.
+3. **"Point api at the quotes service on dev."** `sfk targets 142-quote-filter api.quotes=dev`. Only `api` restarts.
+4. **"The quote on the web page looks wrong. Find out why."** The agent reads `sfk ls 142-quote-filter`, searches the console logs with `sfk aspire logs api --search "quote"` and calls the API. It finds that dev answers `/quote` with an HTML page, and offers to switch back to `local`.
+5. **The fix.** The agent creates a branch (worktrees start on a detached HEAD), edits code under `repos/`, restarts `api` and checks again.
+6. **Done.** You push, then remove the workspace with `sfk rm 142-quote-filter`. It refuses while anything is uncommitted or unpushed.
+
+Meanwhile main and every other workspace keep running on their own ports.
+
+## Next
+
+<CardGrid>
+<LinkCard title="Install" href="/stackfork/docs/install/" description="The CLI, the agent plugin and the sample stack." />
+<LinkCard title="Your first stack in 10 minutes" href="/stackfork/docs/first-stack/" description="Run the sample, then make a stack from your own repos." />
+<LinkCard title="Workspaces" href="/stackfork/docs/concepts/workspaces/" description="Worktrees, snapshots, ports and clean-up." />
+<LinkCard title="Comparison" href="/stackfork/docs/help/comparison/" description="stackfork next to plain Aspire, Docker Compose and devcontainers." />
+</CardGrid>

@@ -1,0 +1,126 @@
+---
+title: Use your own AppHost
+description: When the stack files can't say something, keep your own Aspire AppHost in the stack and call AddStack() from Stackfork.Hosting.
+---
+
+import { Tabs, TabItem, FileTree, Aside } from '@astrojs/starlight/components';
+
+By default a stack is config files only, and stackfork generates its Aspire AppHost. When you need C# the files can't express, such as an Aspire integration with its own API or a custom resource command, keep your own AppHost in the stack folder. It calls `AddStack()` from the `Stackfork.Hosting` package, which reads the same files.
+
+Reach for this only when you need it: every service, dependency and hook still goes in the files.
+
+## Where the generated one lives
+
+Without `appHost` in `stack.jsonc`:
+
+- main's AppHost is written to `~/.stackfork/apphosts/<stack>/AppHost/`, rewritten by `sfk up main` when it changes;
+- a workspace's is written into its snapshot by `sfk up`.
+
+Each uses the stack's own `nuget.config` when it has one, else one that restores from nuget.org alone, so your machine's private feeds never take part. It references `Stackfork.Hosting` at the CLI's version.
+
+## Your own
+
+<FileTree>
+- Shop.Stack/
+  - stack.jsonc `"appHost": "AppHost"`
+  - services.jsonc
+  - externals.jsonc
+  - AppHost/
+    - AppHost.cs
+    - AppHost.csproj
+    - appsettings.json
+</FileTree>
+
+```jsonc title="stack.jsonc"
+{ "name": "Shop.Stack", "appHost": "AppHost", "repos": [ ... ] }
+```
+
+`AddStack()` reads `stack.jsonc`, `services.jsonc` and `externals.jsonc` from the AppHost's parent folder, so the AppHost sits one level under the stack.
+
+<Tabs>
+<TabItem label="C#">
+
+```sh
+dotnet add package Stackfork.Hosting
+```
+
+```csharp title="AppHost/AppHost.cs"
+using Stackfork.Hosting;
+
+DistributedApplication.CreateBuilder(args).AddStack().Build().Run();
+```
+
+It needs Aspire 17: an AppHost on `Microsoft.NET.Sdk` with `Aspire.Hosting.AppHost` 17.x, and the Aspire CLI 17.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+List the package in `aspire.config.json`:
+
+```json title="AppHost/aspire.config.json"
+{ "packages": { "Stackfork.Hosting": "<version>" } }
+```
+
+```ts title="AppHost/apphost.mts"
+import { createBuilder } from './.aspire/modules/aspire.mjs';
+
+const builder = await createBuilder();
+await builder.addStack();
+await builder.build().run();
+```
+
+</TabItem>
+</Tabs>
+
+Add your own resources and calls before `Build()`.
+
+## Keep versions in step
+
+The CLI and the library share one version. Use the same major.minor as your `sfk`: `sfk doctor` compares them and warns when they differ, since the two can then disagree on the stack files. It reads the version from the AppHost's `PackageReference` (or the project a `ProjectReference` names), else from `packages` in `aspire.config.json`.
+
+When `sfk up` writes a workspace's settings in a newer format than the library reads, the AppHost fails with a hint to update `Stackfork.Hosting`. An older settings file fails with a hint to run `sfk up <id>` again.
+
+## Main's free-port range
+
+Set `ASPIRE_PROXYLESS_ENDPOINT_PORT_RANGE` in the AppHost's `appsettings.json` below the workspace pool, so main's free ports never land in a workspace's window. With the default pool from 23000:
+
+```json title="AppHost/appsettings.json"
+{ "ASPIRE_PROXYLESS_ENDPOINT_PORT_RANGE": "10000-22999" }
+```
+
+`sfk doctor` checks it. A generated AppHost sets it for you.
+
+## Check mode
+
+`sfk check` and `sfk doctor` validate a stack without starting it. They run the library in check mode through a small file-based app, on the library version your AppHost references, so a C# and a TypeScript AppHost are checked alike and nothing is built.
+
+You can run check mode yourself:
+
+```sh
+cd Shop.Stack/AppHost
+dotnet run -- --check
+dotnet run -- --check --explain shop-api
+STACKFORK_CHECK=- dotnet run          # any AppHost: the result on stdout
+```
+
+With `STACKFORK_CHECK=<file>` (`-` for stdout) or `--check`, `AddStack()` adds no resource. It checks the stack files, `secrets.jsonc` and `personal.jsonc`, writes `{"errors": [], "warnings": [], "explain": []}` and ends the process, exit 1 on an error. `STACKFORK_EXPLAIN=<service>` (or `--explain`) lists where each of the service's variables comes from, as templates.
+
+<Aside>
+Without a `Stackfork.Hosting` reference, `sfk check` runs only the CLI's part of the checks and warns.
+</Aside>
+
+## What `AddStack()` does in a workspace
+
+`sfk up` writes `appsettings.Workspace.json` next to the snapshot's AppHost. When it is there, the stack:
+
+- runs every resource from the workspace's `repos/` and refuses a path outside it;
+- gives endpoints the workspace's ports, and passes the port to apps that hardcode one through env and args only;
+- fills in `{workspace}`, `{-workspace}` and `{-ws}`;
+- titles the dashboard `<name> · <workspace>`.
+
+Without that file it behaves exactly as main. See [Workspaces](/stackfork/docs/concepts/workspaces/).
+
+## Related
+
+- [Configuration files](/stackfork/docs/reference/configuration/): every key `AddStack()` reads.
+- [Doctor](/stackfork/docs/concepts/doctor/): the version check.

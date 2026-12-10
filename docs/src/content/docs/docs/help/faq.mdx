@@ -1,0 +1,76 @@
+---
+title: FAQ
+description: Short answers to common questions about stackfork.
+---
+
+## Does it change my repos?
+
+No. A stack only points at your repos by path. Workspaces are git worktrees, and settings reach a service through env variables and arguments. Teammates without stackfork keep running each service from their IDE.
+
+## Do I need Docker?
+
+No. Services run as plain processes. Docker or Podman is needed only for a service with `image` or `dockerfile`. See [Containers](/stackfork/docs/concepts/containers/).
+
+## Do I need to write C#?
+
+No. A stack is JSONC files, and stackfork generates the Aspire AppHost. You need the .NET SDK because Aspire's AppHost is a .NET program. Your own AppHost is optional: see [Use your own AppHost](/stackfork/docs/guides/apphost/).
+
+## Which languages?
+
+Anything that runs as a process or a container. .NET, Node (npm or yarn) and Python have their own keys; Rust, Go, Java and the rest run as a `command`. See [Languages](/stackfork/docs/languages/).
+
+## Which agents?
+
+Claude Code gets everything: the skills, the band, workspace guardrails and session tracking. Codex and Copilot CLI get the skills as a plugin. Cursor, Gemini CLI and other agents that read `SKILL.md` folders get the skills from a folder. Any tool can run `sfk --json`. See [Agents](/stackfork/docs/agents/).
+
+## Can I use it without an agent?
+
+Yes. Every feature is a `sfk` command, and `sfk ui` gives you a web page over them.
+
+## Does it create branches?
+
+No. Worktrees start on a detached HEAD at `origin/<base>`, and you or the agent name the branch. `sfk rm` never deletes your branches.
+
+## Does it fetch or push?
+
+`sfk new` fetches every repo before it adds the worktrees. Nothing else fetches: `sfk ls --git` compares against your last fetch. Nothing ever pushes.
+
+## How many workspaces can I have?
+
+By default 70 at once, each with 100 ports from 23000. Change it with `ports.start`, `ports.windowSize` and `ports.maxWindows`. Disk is the other limit: each workspace has a worktree of every repo, though copy-on-write keeps `copy` entries cheap on macOS and on Linux file systems with reflinks.
+
+## Is main a workspace?
+
+No. Main is the stack over your main checkouts on their usual ports, for your primary task. It has no snapshot: it runs from the stack folder. `sfk up main` starts it.
+
+## Do workspaces see stack changes?
+
+On their next `sfk down` and `sfk up`. A running workspace runs the snapshot it was started with.
+
+## Where do secrets go?
+
+In the stack's gitignored `secrets.jsonc`, one copy for main and every workspace. See [Secrets](/stackfork/docs/concepts/secrets/).
+
+## Can the agent read my secrets?
+
+Inside a workspace, Claude Code is denied reading `secrets.jsonc`, and `sfk doctor`, `sfk check` and `sfk ext` without `--reveal` never print a value. The agent can still run `sfk ext <name> --reveal`; the skill tells it to ask you first. It's a guardrail, not a vault.
+
+## Does it work on Windows?
+
+Yes, with Git for Windows, whose `sh` runs hooks and setup commands. The band needs macOS or Linux. See [Troubleshooting](/stackfork/docs/help/troubleshooting/#windows).
+
+## Can I run two stacks?
+
+Yes. Register each with `sfk stacks add`. A workspace id is unique on the machine, so commands take just the id; `--stack` picks the stack for main and `new`.
+
+## What does "one workspace = one Aspire" cost?
+
+Each running workspace runs its own AppHost and dashboard, plus only the services you start. A stopped workspace costs disk only.
+
+## How do I update?
+
+`npm update -g stackfork`, then `sfk heal` so older workspaces' hooks point at the new version. Keep `Stackfork.Hosting` in your own AppHost at the same major.minor. Update the plugin with `/plugin marketplace update stackfork` in Claude Code.
+
+## Is it free?
+
+Yes, MIT licensed.

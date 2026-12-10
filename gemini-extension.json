@@ -1,0 +1,5 @@
+{
+  "name": "stackfork",
+  "version": "0.1.0",
+  "description": "Skills that drive the sfk CLI: workspaces, services, targets, logs and doctor"
+}

@@ -1,0 +1,129 @@
+---
+title: Troubleshooting
+description: Real failure modes and their fixes - ports, the dev certificate, a missing aspire, the VPN, failing hooks, a workspace that won't go away, and Windows specifics.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Start with `sfk doctor`. Most problems show up there as a `FAIL` or `warn` row with what to do. Ask your agent: *"Run doctor and tell me what's wrong."*
+
+## A port is already in use
+
+**A `shared-ports` service fails with "address already in use".** It keeps main's ports in every stack, so only one stack at a time can run it. `sfk ls` shows which stack runs it; stop it there, or stop the service. The agent tells you which one and doesn't stop it itself.
+
+**Something else holds a port.** Find it:
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+```sh
+lsof -nP -iTCP:5101 -sTCP:LISTEN
+```
+
+</TabItem>
+<TabItem label="Linux">
+
+```sh
+ss -ltnp 'sport = :5101'
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+```powershell
+Get-NetTCPConnection -LocalPort 5101 -State Listen
+```
+
+</TabItem>
+</Tabs>
+
+**A pool endpoint finds every port taken.** The start fails and names the holder of each port of the list. Stop one of those stacks, or add a port to the list (and to the identity provider's redirect URIs).
+
+**`all 70 port windows are taken`.** Remove workspaces you are done with (`sfk rm`), run `sfk gc`, or raise `ports.maxWindows`.
+
+**`sfk doctor` says main's ports overlap the pool.** With your own AppHost, set `ASPIRE_PROXYLESS_ENDPOINT_PORT_RANGE` in its `appsettings.json` below `ports.start`, such as `10000-22999`. A generated AppHost does this for you.
+
+## The HTTPS dev certificate
+
+`aspire-*` rows in `sfk doctor` come from `aspire doctor`. When the certificate row fails, trust the .NET dev certificate and run doctor again:
+
+```sh
+dotnet dev-certs https --trust
+```
+
+On Linux, `--trust` covers only some browsers and tools; follow the .NET docs for your distribution.
+
+## `aspire` not found, or the wrong version
+
+`sfk doctor --only machine` shows each tool with its path and version, and why it is needed. stackfork needs the Aspire CLI 17, the .NET 11 SDK, Node 22.13 or later and git.
+
+- More than one `aspire` CLI on `PATH` is its own row: remove the extra one.
+- A newer Aspire CLI shows as `ok`; moving up can still break a stack, so update the CLI and `Stackfork.Hosting` together.
+- `Stackfork.Hosting` with a different major.minor than `sfk` is a `warn`. Update the package in your own AppHost to match.
+
+## The AppHost won't start
+
+`sfk up` prints aspire's output. Common causes:
+
+- **A stack file error.** `sfk check` lists every error. Fix them; a workspace picks the fix up on its next `sfk down` and `sfk up`.
+- **`appsettings.Workspace.json has no Contract` or an older one.** The snapshot was written by an older `sfk`. Run `sfk up <id>` again.
+- **`... has Contract N; this Stackfork.Hosting reads M`.** Update `Stackfork.Hosting` in your own AppHost.
+- **A path outside the workspace.** Every repo path must start with a repo's `folder`; never `../<Repo>/...`.
+
+**A service is missing in a workspace.** A modeled project that isn't in the worktree (the branch predates it) is left out, and the AppHost log says so. Its dependents show `local (unavailable)`.
+
+**A service fails at start naming a secret.** Its default target needs a `{secret:}` or `{cs:}` that `secrets.jsonc` lacks. Set it with `sfk config secret <name>`, or pick another target with `sfk targets`.
+
+## The VPN
+
+When internal hosts don't answer, the VPN has usually dropped. Name it in `stack.jsonc` (`"vpn": "Office VPN"`) and `sfk doctor` checks it first, then ends with a hint when it is down and other systems fail too. Turn it on and run `sfk doctor` again. The agent stops and asks you instead of retrying.
+
+A `skip` VPN row on Linux means there is no NetworkManager to ask.
+
+## A hook fails
+
+- **`up` fails**: a warning in the resource's console log (`sfk aspire logs <resource> --search "Hook"`); the resource starts anyway. The hook is tried again on a later, separate start.
+- **`rm` fails**: `warning: rm hook failed (exit <n>): <command>` with its output. `sfk rm` goes on. Clean up by hand.
+- **Skipped with `no <key> in <file>`**: a `{cfg:}` value is missing in `secrets.jsonc` or `personal.jsonc`.
+- **`command not found`** for a Homebrew tool: `/opt/homebrew/sbin` isn't on the AppHost's `PATH`. Add it in the hook.
+- **Never runs**: `when` doesn't match a `uses` entry and target. `sfk up <id> --dry-run` lists each hook with the services that trigger it.
+
+## A workspace won't go away
+
+`sfk rm` says why it refuses:
+
+- **Uncommitted or unpushed work.** Commit and push, or check `sfk ls <id> --diff <Folder>` and use `--force` if you don't need it.
+- **Ignored files that aren't build output.** Name them in the stack's `rm.disposable`.
+- **Files `new` didn't create** in the workspace folder. Move them, list them in `rm.disposable`, or in `rm.archive` to keep a copy.
+- **A worktree inside a worktree** (`.claude/worktrees/*` from a Claude session). Finish or remove that session's worktree first.
+- **A shallow submodule looks unpushed.** Check it, then `--force`.
+- **`run 'stackfork rm <id>' from outside <folder>`.** `cd` out of the workspace first.
+- **A worktree an earlier `rm` left half-removed.** `sfk rm <id> --force` also drops its entry from the main checkout.
+
+When the folder is already gone but the registry still lists it, run `sfk gc`.
+
+## Hooks or rules point at an old Node or stackfork
+
+After you update Node, update or move stackfork, Claude Code's hooks in old workspaces may point at the old files. Run `sfk heal`; `sfk up` also fixes the one workspace it starts. Make workspaces with the installed `sfk`, not `npx`.
+
+## `sfk ls` shows old state
+
+While `sfk ui` or the band runs, `sfk ls` answers from a watcher's file, seconds old. Add `--fresh` right after `up`, `down` or a switch.
+
+## `human-only` or `module-off`
+
+- **`human-only`**: `stacks add`, `stacks rm`, `modules enable`, `modules disable` and `ui` refuse inside a Claude session. Run them in your own terminal.
+- **`module-off`**: the command belongs to a module that is off. `sfk modules` shows which; `sfk modules enable <name>` turns it on.
+
+## Windows
+
+- Install **Git for Windows**. Hooks and `setup` commands run in its `sh`; without it they are skipped with a warning.
+- `sfk new` sets `core.longpaths=true` in each repo, so deep `node_modules` paths work in worktrees.
+- **Reserved ports.** Hyper-V and WSL reserve port ranges. `sfk doctor` warns when a window overlaps one; move the pool with `sfk settings set ports.start <port>`.
+- The band needs `zsh` and doesn't run on Windows; the web UI does.
+- `sfk ext --copy` uses `clip`. Copy-on-write isn't available, so `copy` entries are plain copies.
+- Run the samples' `setup.sh` in Git Bash, and the skill's `resource_state.py` with `python` where `python3` is missing.
+
+## Still stuck
+
+Open an issue at [github.com/dvkravchuk/stackfork](https://github.com/dvkravchuk/stackfork/issues) with the output of `sfk doctor --json` and `sfk --version`. Check that no secret is in it: doctor never prints one, but your stack names might say more than you want.

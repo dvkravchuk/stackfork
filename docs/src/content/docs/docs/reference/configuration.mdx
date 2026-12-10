@@ -1,0 +1,261 @@
+---
+title: Configuration files
+description: Every key of stack.jsonc, services.jsonc, externals.jsonc, secrets.jsonc, personal.jsonc and the machine config, with type, default and example.
+---
+
+import { FileTree } from '@astrojs/starlight/components';
+
+A stack is a folder of JSONC files (comments allowed, camelCase keys). An unknown key or a broken reference is an error that names it. Run `sfk check` after any change; `sfk check --explain <service>` shows where each variable of a service comes from.
+
+<FileTree>
+- Shop.Stack/
+  - stack.jsonc name, root, repos, hooks, the CLI's sections
+  - services.jsonc groups and services
+  - externals.jsonc deployed services and shared systems
+  - secrets.jsonc gitignored: connection strings and secrets
+  - secrets.example.jsonc in git: the same names, no values
+  - personal.jsonc gitignored: your own values
+  - tools/ scripts its hooks run
+  - skills/ skills about this stack
+</FileTree>
+
+Paths in the files are relative: repo paths start with a repo's `folder`, other paths with the stack folder. Never an absolute path.
+
+## stack.jsonc
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | required | shown in messages and the dashboard title |
+| `root` | path | `".."` | folder of the main checkouts; `.workspaces` lives there |
+| `appHost` | path | generated | your own AppHost folder in the stack; see [Use your own AppHost](/stackfork/docs/guides/apphost/) |
+| `repos` | list | `[]` | the repos, below |
+| `workspace.idPattern` | regex | `^[a-z0-9][a-z0-9-]*$` | every workspace id must match it |
+| `workspace.idMax` | number | `24` | longest workspace id |
+| `vpn` | string | none | VPN name `sfk doctor` checks |
+| `tools` | list of strings | `[]` | more tools `sfk doctor` checks |
+| `snapshot.skip` | list of paths | `[]` | more paths the workspace snapshot leaves out |
+| `rm.disposable` | list of names | `[]` | names (`*` and `?`) `sfk rm` deletes without asking |
+| `rm.archive` | list of names | `[]` | names in the workspace folder `sfk rm` copies to `~/.stackfork/archive/<id>/<time>/` first |
+| `doctor.required` | list of names | `[]` | local external systems that FAIL, not `off`, when down |
+| `hooks` | list | `[]` | the hooks, below |
+| `skills` | list of paths | `[]` | skill folders `sfk stacks add` links into `~/.claude/skills` |
+
+An old `switches` section is an error: shared systems go to `externals.jsonc`, a service's own switch to its `uses.envByTarget`.
+
+### `repos[]`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `folder` | string | required | the repo's folder under `root` |
+| `base` | string | required | the branch workspaces start from (`origin/<base>`) |
+| `copy` | list of paths | `[]` | files and folders copied from the main checkout into a new worktree; one main lacks is skipped with a warning |
+| `setup` | list of commands | `[]` | run in the new worktree after `copy` |
+
+### `hooks[]`
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `when` | `<dependency>=<target>` | the target that triggers it; unique in the stack |
+| `up` | command | runs in the AppHost before the first resource on that target starts |
+| `rm` | command | runs on `sfk rm` and `sfk gc` for a workspace that used it |
+
+See [Hooks and setup commands](/stackfork/docs/guides/hooks/).
+
+```jsonc title="Sample.Stack/stack.jsonc"
+{
+  "name": "Sample.Stack",
+  "root": "../repos",
+  "repos": [
+    { "folder": "api", "base": "main" },
+    { "folder": "quotes", "base": "main" },
+    { "folder": "web", "base": "main" }
+  ],
+  "hooks": [ { "when": "quotes=local", "up": "...", "rm": "..." } ]
+}
+```
+
+## services.jsonc
+
+```jsonc
+{ "groups": { "billing": {} }, "services": { "api": { ... } } }
+```
+
+`groups` are dashboard folders with no process: `{ "<name>": { "icon": "<Aspire icon>" } }`.
+
+### A service
+
+Exactly one runner per service:
+
+| Key | Type | Example | Runs |
+| --- | --- | --- | --- |
+| `project` | path | `"api/api.csproj"` | a .NET project |
+| `npm` | path | `"shop-web"` | a `package.json` script with npm |
+| `yarn` | path | `"shop-web"` | a `package.json` script with yarn |
+| `python` | path | `"orders-api/app.py"` | a Python script in its `.venv` |
+| `command` | program | `"cargo"`, `"redis-server"` | a program on `PATH`, in the stack folder or `cwd` |
+| `image` | image | `"redis:7"` | a container image |
+| `dockerfile` | path | `"shop-api/Dockerfile"` | a container built from a repo's Dockerfile |
+
+The rest:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `cwd` | path | stack folder | where a `command` runs; needs `command` |
+| `script` | string | `"start"` | the `package.json` script for `npm` and `yarn` |
+| `launchProfile` | string | none | a profile in the project's `Properties/launchSettings.json`; needs `project` |
+| `ports` | `{endpoint: port}` | none | main's port per endpoint, never proxied; a list makes a [pool endpoint](/stackfork/docs/concepts/ports/#a-list-of-allowed-ports-pool-endpoints) |
+| `workspacePorts` | `{endpoint: offset}` | none | `portStart + offset` in a workspace; offsets unique across the stack |
+| `containerPorts` | `{endpoint: port}` | none | the port inside a container; `ports` is then the host port; needs `image` or `dockerfile` |
+| `sharedPorts` | boolean | `false` | keep main's ports in every stack; can't go with `workspacePorts` |
+| `args` | list of templates | `[]` | arguments, always |
+| `workspaceArgs` | list of templates | `[]` | arguments in a workspace only |
+| `env` | `{VAR: template}` | `{}` | variables, always; `:` nests (`Api:Url` is `Api__Url`) |
+| `workspaceEnv` | `{VAR: template}` | `{}` | variables in a workspace only |
+| `uses` | `{dependency: entry}` | `{}` | dependencies and their targets, below |
+| `url` | template | `{self.https.url}`, else `{self.http.url}` | what consumers get as `{url}` on `local` |
+| `apiKey` | template | none | what consumers get as `{apiKey}` on `local` |
+| `group` | string | top level | dashboard parent: a key of `groups` or another service |
+| `health` | path | none | HTTP health path, on https when the service has it |
+| `home` | path | none | makes it an app; needs `ports` and `workspacePorts` on its endpoint |
+| `icon` | string | none | dashboard icon (an Aspire icon name) |
+| `autoStart` | boolean | `false` | start with the AppHost |
+| `otel` | boolean | `false` | the service sends OpenTelemetry; read by the CLI |
+
+Every service starts only when asked (unless `autoStart`), has unproxied endpoints, and gets `set-env` and `unset-env` commands.
+
+```jsonc title="Sample.Stack/services.jsonc (quotes)"
+"quotes": {
+  "project": "quotes/quotes.csproj",
+  "ports": { "http": 5102 },
+  "health": "/health",
+  "url": "{self.http.url}/quote",
+  "group": "api",
+  "env": { "QUOTES_NAMESPACE": "{workspace}", "QUOTES_BUS": "quotes{-ws}" }
+}
+```
+
+### `uses` entries
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `from` | string | the service or `externals.jsonc` entry, when the key is an alias |
+| `default` | string | the target it starts on; required with two or more targets |
+| `env` | `{VAR: template}` | the target's variables mapped to the service's settings; replaces the external's `env` |
+| `envByTarget` | `{target: {VAR: template}}` | alone: a switch of its own; next to a dependency: extra targets |
+
+A `uses` entry needs an `env`, its own or the external's. Targets: `local` when the dependency is a service in this checkout, each environment in `externals.jsonc`, each key of `envByTarget`.
+
+```jsonc
+"uses": {
+  "quotes": { "default": "local" },
+  "portal": { "from": "web", "default": "dev", "env": { "PORTAL_URL": "{url}" } },
+  "log-level": { "default": "quiet", "envByTarget": {
+    "quiet": { "Logging:LogLevel:Default": "Warning" },
+    "verbose": { "Logging:LogLevel:Default": "Debug" } } }
+}
+```
+
+## externals.jsonc
+
+`{ "<name>": { "env": {...}, "<environment>": { "<variable>": "<template>" } } }`
+
+| Key | Meaning |
+| --- | --- |
+| `env` | not an environment: `{VAR: template}` a consumer gets when its `uses` entry has no `env` |
+| any other key | an environment (`dev`, `stage`, `local`, ...): a target of every `uses` of this name |
+| `<environment>.<variable>` | a variable consumers use as `{<variable>}`; `url` and `apiKey` are the usual ones |
+| `<environment>.apiKey` | must be a `{secret:<name>}`: the file is in git |
+| `<environment>.health` | not a variable: the path `sfk doctor` checks on an http(s) `url`; needs `url` |
+
+An environment named `local` wins over a service of the same name.
+
+```jsonc title="Sample.Stack/externals.jsonc"
+{
+  "quotes": {
+    "env": { "Quotes:Url": "{url}", "Quotes:ApiKey": "{apiKey}" },
+    "dev": { "url": "https://example.com/", "apiKey": "{secret:quotes-dev}", "health": "/" }
+  }
+}
+```
+
+## secrets.jsonc
+
+Gitignored. One copy, in main's stack folder; every workspace reads it.
+
+| Section | Holds | Used as |
+| --- | --- | --- |
+| `ConnectionStrings` | databases, brokers, storage, with credentials | `{cs:<name>}`, `{cs:<name>:user}`, `{cs:<name>:password}` |
+| `Secrets` | every other secret; deployed keys named `<service>-<env>` | `{secret:<name>}` |
+
+```jsonc
+{
+  "ConnectionStrings": { "shop-sql-dev": "Server=192.0.2.10;Database=Shop;..." },
+  "Secrets": { "quotes-dev": "demo-key" }
+}
+```
+
+Keep `secrets.example.jsonc` in git with the same names and a description for each value.
+
+## personal.jsonc
+
+Gitignored, loaded after `secrets.jsonc`, so it wins. A secret here is an error.
+
+| Path | Meaning |
+| --- | --- |
+| `Personal:<key>` | your own non-secret values, used as `{cfg:Personal:<key>}` |
+| `Services:<service>:uses:<dependency>:default` | your own default target |
+| `Services:<service>:env:<VAR>` | your own value of a variable |
+
+`Services` names only services and `uses` entries `services.jsonc` has. No arrays: they would merge by index.
+
+```jsonc
+{
+  "Personal": { "Prefix": "jdoe" },
+  "Services": { "api": { "uses": { "quotes": { "default": "dev" } } } }
+}
+```
+
+## Templates
+
+Values in `services.jsonc` and `externals.jsonc` take these tokens:
+
+| Token | Value |
+| --- | --- |
+| `{<variable>}` | in a `uses` env: the selected target's variable |
+| `{self.url}`, `{self.apiKey}`, `{<service>.url}`, `{<service>.apiKey}` | a service's `url` or `apiKey` |
+| `{self.<endpoint>.port}`, `.targetPort`, `.host`, `.url` | an endpoint; the workspace's port in a workspace |
+| `{<service>.<endpoint>.port}` and the rest | the same, of another service |
+| `{secret:<name>}` | `Secrets:<name>` |
+| `{cs:<name>}`, `{cs:<name>:user}`, `{cs:<name>:password}` | a connection string, or its URI's user or password |
+| `{cfg:<path>}` | a non-secret value; not `Secrets` |
+| `{stack.dir}` | the stack folder (a workspace's snapshot) |
+| `{workspace}`, `{-workspace}`, `{-ws}` | the workspace id, `-<id>`, `-ws-<id with - as _>`; all empty in main |
+
+A token naming a service that isn't in this checkout leaves its variable unset, with a warning.
+
+## Machine config
+
+`~/.stackfork/config.json` (`%LOCALAPPDATA%\stackfork\config.json` on Windows; `STACKFORK_HOME` moves the folder). Change it with `sfk settings set` or by hand.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `stacks` | `{name: folder}` | `{}` | registered stacks; written by `sfk stacks add` and `rm` |
+| `default` | string | the first added | the stack used when nothing picks one |
+| `ports.start` | number | `23000` | first port of the workspace pool |
+| `ports.windowSize` | number | `100` | ports per workspace |
+| `ports.maxWindows` | number | `70` | most workspaces with a window at once |
+| `open.<name>` | command | none | what `sfk open --<name>` runs, with `STACKFORK_CODE_WORKSPACE` |
+| `agent` | `"claude"` | none | write Claude Code settings into new workspaces and open Claude |
+| `modules.<name>` | boolean | the module's default | turn a [module](/stackfork/docs/concepts/modules/) on or off |
+| `ui.theme` | `light`, `dark`, `system` | `system` | the web UI's theme |
+| `ui.port` | number | `7311` | the web UI's port |
+
+```json
+{
+  "stacks": { "sample": "~/demo/Sample.Stack" },
+  "default": "sample",
+  "ports": { "start": 23000, "windowSize": 100, "maxWindows": 70 },
+  "open": { "code": "code \"$STACKFORK_CODE_WORKSPACE\"" },
+  "agent": "claude"
+}
+```

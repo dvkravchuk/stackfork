@@ -1,0 +1,12 @@
+{
+  "name": "stackfork",
+  "owner": { "name": "stackfork" },
+  "metadata": { "description": "stackfork for coding agents: the sfk skills" },
+  "plugins": [
+    {
+      "name": "stackfork",
+      "source": "./cli",
+      "description": "Skills that drive the sfk CLI: workspaces, services, targets, logs and doctor"
+    }
+  ]
+}

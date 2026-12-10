@@ -1,0 +1,90 @@
+---
+title: Logs, traces and health
+description: What the agent reads about each running service, where it comes from, and how stackfork keeps that output small enough for an agent's context.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every running service has a state, a health, console logs, and, when it sends OpenTelemetry, structured logs and traces. The agent reads all of them through `sfk`, from the same Aspire your code runs in. You see them in the Aspire dashboard.
+
+## What you get
+
+- The agent finds out why a service fails without you pasting logs into the chat.
+- One table per stack with each service's state, health and current targets.
+- Logs that are searched, not dumped: an agent's context stays free for the code.
+
+## Ask your agent
+
+- *"Is everything in 142 healthy?"*
+- *"Why is api unhealthy?"*
+- *"Find the error in api's logs since the last restart."*
+- *"Show me the trace of the failing request to /quote."*
+- *"Open the dashboard."* / *"Open api's logs in the dashboard."*
+
+## State and health: `sfk ls <id>`
+
+```sh
+$ sfk ls 101-demo
+RESOURCE     STATE       HEALTH     REPO    CHECK    URLS / TARGETS
+api          Running     Healthy    api     /health  http://localhost:23011/  quotes=local log-level=quiet
+quotes       NotStarted             quotes  /health
+redis-local  Running                        none     tcp://localhost:23012
+web          Running     Healthy    web     /        http://localhost:23000/
+```
+
+- **CHECK** is the service's `health` path. Aspire polls it over https when the service has it, else http. `none` means no health check: the service shows as started or exited, never healthy, so judge from its logs.
+- With `--json`, each resource also has `healthReason` (why its checks fail), `startedAt`, `usedBy` (the services that depend on it) and `switches`.
+
+While the [web UI](/stackfork/docs/web-ui/) or the band runs, `sfk ls` answers from a file a watcher keeps current, seconds old. Add `--fresh` right after an action.
+
+Choose `/alive` over `/health` when a service maps both: `/health` often polls external systems too, and an outage on dev then looks like a broken local stack. A path behind auth answers 401 and keeps the service Unhealthy.
+
+## Console logs: every service
+
+```sh
+sfk aspire logs api --search "error" --tail 50
+sfk open 101-demo --logs api        # the dashboard, at api's console logs
+```
+
+Search, don't read: a .NET build prints pages of restore output before anything useful. Start with `--search "error"`, then a specific code once you know it.
+
+## Structured logs and traces: services with `otel`
+
+A service that exports OpenTelemetry gets `"otel": true` in `services.jsonc`. The flag is for the CLI: `sfk ls` marks the resource `otel`, so the agent knows these exist:
+
+```sh
+sfk aspire otel logs api --severity Error
+sfk aspire otel traces api
+sfk aspire otel logs api --trace-id <id>
+```
+
+.NET services with Aspire's ServiceDefaults export OTLP already. Node and Python services need an OpenTelemetry exporter of their own. Everything else has console logs only.
+
+## Keep it small
+
+`aspire describe` with no resource returns every env variable, URL and the full exception of every failing health check, often tens of KB. The stackfork skill tells the agent to:
+
+1. **Redirect, then filter.** Write `describe` to a temp file and cut it down with the skill's `resource_state.py`, which keeps name, state, health, targets and command names.
+
+   ```sh
+   state=$(mktemp)
+   sfk aspire describe api --format Json > "$state"
+   python3 <skill-dir>/scripts/resource_state.py "$state" api
+   ```
+
+2. **Use `sfk ls <id>`** for a quick table without a file.
+3. **Wait instead of polling:** `sfk aspire wait api --status healthy`.
+4. **Check what it touched**, not the whole stack, after a restart or a switch.
+
+<Aside type="tip">
+`sfk aspire` is plain `aspire` with the right `--apphost`. Any `aspire` command for one AppHost works through it, so the agent never picks another stack's AppHost by mistake.
+</Aside>
+
+## The dashboard
+
+Each stack has its own Aspire dashboard, titled `<stack> · <workspace>` (`Sample.Stack · main` for main), so browser tabs tell stacks apart. `sfk ls` prints its link with a login token; `sfk open <id> --dashboard` opens it with a fresh token and never prints the URL.
+
+## Related
+
+- [Doctor](/stackfork/docs/concepts/doctor/): health of the machine and the external systems.
+- [Web UI](/stackfork/docs/web-ui/): the Services page.

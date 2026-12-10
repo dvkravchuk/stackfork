@@ -1,0 +1,88 @@
+---
+title: Containers
+description: Run a service from an image or a repo's Dockerfile, next to plain processes. Docker or Podman is needed only for a stack that has one.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+stackfork runs services as plain processes by default. A container is opt-in, per service, and you can mix both in one stack. Only a stack with a container needs Docker or Podman.
+
+## What you get
+
+- A service from a public image (`redis:7`, a database, a mock server) with no install on your machine.
+- A service your team only ships as a Dockerfile, built from the workspace's own worktree.
+- Host ports moved into the workspace's window, so two workspaces run the same image side by side.
+
+## Ask your agent
+
+- *"Start the Redis container in main and point api at it."*
+- *"Rebuild shop-api's container in 142."* (a restart builds from the worktree)
+- *"Is the container runtime up?"* `sfk doctor --only machine`
+
+## From an image: `image`
+
+```jsonc title="Sample.Stack/services.jsonc"
+"redis-container": {
+  "image": "redis:7",
+  "ports": { "tcp": 6381 },
+  "containerPorts": { "tcp": 6379 },
+  "icon": "Database"
+}
+```
+
+- `image` is the image with its tag.
+- `ports` is the host port in main; `containerPorts` the port the container listens on inside.
+- In a workspace only the host port moves: to `portStart + workspacePorts[endpoint]` when pinned, else to a free port of the window. The port inside stays.
+- An endpoint only in `containerPorts` gets a free host port in main too.
+- `env`, `args` (passed to the image's command), `uses`, `health`, `home` and `autoStart` work as for any service.
+
+Other services reach it on the host port: `localhost:{redis-container.tcp.port}`.
+
+## From a Dockerfile: `dockerfile`
+
+```jsonc title="services.jsonc"
+"shop-api": {
+  "dockerfile": "shop-api/Dockerfile",
+  "ports": { "http": 5480 },
+  "containerPorts": { "http": 8080 },
+  "health": "/health"
+}
+```
+
+The path starts with a repo's folder, like every path in the stack. The Dockerfile's folder is the build context, so a workspace builds its own worktree, and main builds the main checkout.
+
+## Switch between a process and a container
+
+The sample's `api` has a `redis` dependency with two targets of its own:
+
+```jsonc title="Sample.Stack/services.jsonc (api)"
+"redis": {
+  "default": "local",
+  "envByTarget": {
+    "local":     { "Redis:ConnectionString": "localhost:{redis-local.tcp.port}" },
+    "container": { "Redis:ConnectionString": "localhost:{redis-container.tcp.port}" }
+  }
+}
+```
+
+```sh
+cd ~/demo/Sample.Stack
+sfk up main
+sfk aspire resource redis-container start
+sfk targets main api.redis=container
+```
+
+## The runtime
+
+Aspire picks Docker, then Podman. `ASPIRE_CONTAINER_RUNTIME=podman` picks Podman.
+
+`sfk doctor` adds a container runtime row only when a stack it checks has an `image` or `dockerfile` service. A runtime that doesn't answer is a warning, not a failure: the processes of the stack still run.
+
+<Aside>
+A rule of the stack: `containerPorts` needs `image` or `dockerfile`, and a service has exactly one of `project`, `yarn`, `npm`, `python`, `command`, `image` and `dockerfile`. `sfk check` reports both.
+</Aside>
+
+## Related
+
+- [Languages](/stackfork/docs/languages/): every way a service can run.
+- [Ports and resources](/stackfork/docs/concepts/ports/): the port window.

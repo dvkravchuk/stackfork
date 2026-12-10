@@ -1,0 +1,124 @@
+---
+title: Scripting and CI with --json
+description: Drive sfk from scripts, dashboards and your own agent tooling. NDJSON on stdout, stable error codes and exit codes, and a dry run you can approve.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every `sfk` command but `aspire` and `hook` takes `--json`. Then stdout is NDJSON, one JSON object per line, and the last line is always the answer. The web UI, the band and the agent skill all use it; so can your scripts.
+
+## The shape
+
+Each line has `schema` (1) and `type`:
+
+```text
+{"schema":1,"type":"progress","step":"worktree","status":"start","repo":"api","base":"main"}
+{"schema":1,"type":"log","source":"aspire","stream":"stdout","line":"AppHost started successfully."}
+{"schema":1,"type":"warning","code":"hook-failed","message":"rm hook failed (exit 3): ..."}
+{"schema":1,"type":"result","command":"up","data":{...}}
+```
+
+- The last line is a `result` (`command`, `data`) or an `error` (`code`, `message`). Nothing else is printed on stdout.
+- Short commands print the result line only. `new`, `up`, `down`, `rm` and `gc` print `progress`, `log` and `warning` lines before it.
+- The output of the tools `sfk` runs (aspire, hooks, `setup`) arrives as `log` lines instead of going to the terminal.
+- `schema` goes up only on an incompatible change. A new field doesn't count, so ignore fields you don't know.
+
+The full list of each command's `data` is in [JSON output contract](/stackfork/docs/reference/json/).
+
+## Read the answer
+
+```sh
+sfk ls --json | tail -n 1 | jq '.data[] | {id, state, apps}'
+sfk ls 101-demo --json | tail -n 1 | jq '.data.resources[] | select(.health != "Healthy") | {name, state, healthReason}'
+sfk url 101-demo web --json | tail -n 1 | jq -r .data.url
+sfk targets 101-demo --json | tail -n 1 | jq '.data.uses[] | select(.chosen != null)'
+```
+
+## Check codes, not text
+
+Scripts check the exit code and the `code` of an `error`, never the English message.
+
+| Exit | When |
+| --- | --- |
+| 0 | done |
+| 1 | the operation failed; a `FAIL` in `doctor` too (that one still ends in a `result`) |
+| 2 | usage error: unknown command or option, missing argument, invalid id |
+| 130 | interrupted by Ctrl+C |
+
+```sh
+out=$(sfk up 101-demo --json); rc=$?
+last=$(printf '%s\n' "$out" | tail -n 1)
+if [ $rc -ne 0 ]; then
+  case $(printf '%s' "$last" | jq -r .code) in
+    not-found) echo "no such workspace" ;;
+    aspire-failed) echo "aspire could not start it; run sfk doctor" ;;
+    *) printf '%s\n' "$last" | jq -r .message ;;
+  esac
+fi
+```
+
+Error codes: `usage`, `invalid-id`, `no-stack`, `bad-stack`, `not-found`, `not-running`, `exists`, `dirty`, `tool-missing`, `aspire-failed`, `git-failed`, `interrupted`, `human-only`, `module-off`, `not-built`, `changed`, `bad-edit`, and `failed` for the rest. See the [contract](/stackfork/docs/reference/json/#error-codes) for each.
+
+## Preview, then run
+
+`up`, `down` and `rm` take `--dry-run`. It lists what the command would do, in order, with a `plan` hash, and changes nothing. `--expect <plan>` then runs the command only while the plan is still that one, else it fails with `changed` and does nothing.
+
+```sh
+plan=$(sfk rm 142-quote-filter --dry-run --json | tail -n 1)
+printf '%s\n' "$plan" | jq '.data | {blocked, problems, effects: [.effects[].text]}'
+# a person reads it, then:
+sfk rm 142-quote-filter --expect "$(printf '%s' "$plan" | jq -r .data.plan)" --json
+```
+
+This is how a tool shows a person what will happen and acts on exactly that. A refused `rm` plan has `blocked: true` and exits 1.
+
+## Edit stack files safely
+
+`sfk config` edits the stack files with a check before anything is written:
+
+```sh
+hash=$(sfk config get services.jsonc --json | tail -n 1 | jq -r .data.hash)
+
+echo '[{"path": ["services", "api", "health"], "value": "/alive"}]' \
+  | sfk config edit services.jsonc --expect "$hash" --dry-run --json   # the diff and the check
+
+echo '[{"path": ["services", "api", "health"], "value": "/alive"}]' \
+  | sfk config edit services.jsonc --expect "$hash" --json
+```
+
+- `config edit` takes a list of 1 to 500 `{"path": [...], "value": ...}` or `{"path": [...], "remove": true}`, and keeps the file's comments.
+- `config write` takes the whole new text on stdin.
+- Both copy the stack folder, apply the change there and run `sfk check` on the copy. Only a clean check replaces the file; the old text goes to `~/.stackfork/backups/<stack>/`.
+- When the file changed since you read its hash, the write is refused with `changed`.
+- `secrets.jsonc` goes through `sfk config secret` only.
+
+## Watchers for dashboards
+
+A UI that polls can keep two files fresh instead of running commands every second:
+
+| Command | Keeps | Read with |
+| --- | --- | --- |
+| `sfk ls --follow` | `~/.stackfork/live.json`: every stack's row and each running stack's resources | `sfk ls`, `sfk ls <id>` |
+| `sfk doctor --follow` | `~/.stackfork/doctor.json`: every stack's doctor rows | `sfk doctor --cached` |
+
+Each runs until killed, one per machine. A second one exits at once, naming the first. `sfk ui` runs both for you.
+
+## In CI
+
+stackfork is a local tool, but two commands are useful in a stack's own repo:
+
+```sh
+sfk check --stack ./Shop.Stack --json          # the stack files are valid
+sfk doctor --only stack --stack ./Shop.Stack   # plus ports and the library version
+```
+
+Both take a stack folder that isn't registered. `check` needs the .NET SDK to restore `Stackfork.Hosting`. Secrets referenced but missing are warnings, not errors.
+
+<Aside type="caution">
+Inside a Claude session (`CLAUDECODE` set), the human-only commands refuse with `human-only`: `stacks add`, `stacks rm`, `modules enable`, `modules disable` and `ui`.
+</Aside>
+
+## Related
+
+- [JSON output contract](/stackfork/docs/reference/json/): every `data` shape.
+- [CLI commands](/stackfork/docs/reference/cli/): every flag.

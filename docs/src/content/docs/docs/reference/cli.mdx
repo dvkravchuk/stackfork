@@ -1,0 +1,89 @@
+---
+title: CLI commands
+description: Every sfk command with its flags and a one-line purpose, grouped by what you use it for.
+---
+
+`sfk` and `stackfork` are the same command. Every command but `aspire` and `hook` takes [`--json`](/stackfork/docs/reference/json/). The full contract is [REFERENCE.md](https://github.com/dvkravchuk/stackfork/blob/main/REFERENCE.md); `sfk --help` prints the list.
+
+## Which workspace, which stack
+
+- **Workspace** (`[<id>]`): the argument, else `$STACKFORK_WS`, else the workspace the current folder is in. A folder inside `.workspaces/` that matches no workspace is an error, never main. When nothing resolves, `url`, `path` and `aspire` use main; `up`, `down` and `open` fail with `no workspace resolved`. `main` (or `--ws main`) picks main explicitly.
+- **Stack** (`--stack <s>`, for `new`, `doctor`, `ext`, `check`, `gc` and main): the flag, else `$STACKFORK_STACK`, else the stack the current folder belongs to, else the default. A workspace always uses the stack it was made in. `check` and `doctor` also take the folder of a stack that isn't registered.
+
+## Workspaces
+
+| Command | Does |
+| --- | --- |
+| `sfk new <id> [--base <Folder>=<branch>]...` | a detached worktree of every repo at `origin/<base>`, its `copy` files and `setup` commands, a port window; rolls back on failure |
+| `sfk up [<id>\|main] [--dry-run] [--expect <plan>]` | snapshot the stack and start the workspace's AppHost; `main` starts main's own AppHost, no snapshot. On a running stack only prints its links |
+| `sfk down [<id>\|main] [--dry-run] [--expect <plan>]` | stop it |
+| `sfk rm <id> [--force] [--dry-run] [--expect <plan>]` | stop, remove the worktrees, run the hooks' `rm`, delete the snapshot and the folder; refuses unsaved work without `--force`; never deletes branches |
+| `sfk gc [--stack <s>]` | drop registry entries whose folder is gone, prune stale worktrees, remove orphaned snapshots |
+| `sfk ls [--running] [--stack <s>] [--fresh] [--git]` | every stack, main first: state, dashboard link, apps, port window, branches; `--git` adds each repo's changes and how far it is from its base |
+| `sfk ls <id>\|main [--fresh]` | that stack's resources: state, health, repo, health path, URLs, targets, `otel`, `shared-ports` |
+| `sfk ls <id>\|main --diff <Folder>` | that repo's changes since it left `origin/<base>` |
+| `sfk ls --follow` | for UIs: keep `~/.stackfork/live.json` current until killed |
+| `sfk targets [<id>\|main] [<svc>.<dep>=<target>]...` | list or set the target each dependency starts on; empty `<target>` goes back to the default; a running stack switches too |
+| `sfk url [<id>\|main [<service>]]` | app links (services with `home`), running or not |
+| `sfk url <resource> [<endpoint>] [--ws <id>]` | a resource's URL in the current stack, from Aspire |
+| `sfk path <Folder> [--ws <id>]` | `repos/<Folder>` of the workspace, else the main checkout |
+| `sfk aspire [--ws <id>] <args...>` | `aspire <args>` against the current stack's AppHost |
+| `sfk open [<id>\|main] [flags]` | open things; see below |
+| `sfk sessions [<id>\|main] [--archived]` | the Claude sessions of a workspace, newest first, and which wait for you |
+
+`--dry-run` lists what `up`, `down` or `rm` would do and a plan hash, and changes nothing. `--expect <plan>` runs only while the plan is still that one.
+
+### `sfk open`
+
+| Flag | Opens |
+| --- | --- |
+| none | every `open.<name>` command, Claude (with `"agent": "claude"`) and the dashboard when the stack runs |
+| `--<name>` | the machine config's `open.<name>` command, for example `--code` |
+| `--<name> <Folder>` | the same command on one repo's worktree |
+| `--claude [--session <id>] [--new]` | the newest Claude session of the workspace, that one, or a new one |
+| `--dashboard` | the Aspire dashboard with a fresh login token |
+| `--app [<service>]` | every app, or one |
+| `--logs <service>` | the dashboard at that service's console logs |
+
+URLs go to the OS opener and are never printed.
+
+## Checks and external systems
+
+| Command | Does |
+| --- | --- |
+| `sfk doctor [--stack <s>] [--only machine,stack,net]` | tools, Aspire, the stack, hooks, modules, VPN and a login to every external system |
+| `sfk doctor --ext <name> [--stack <s>]` | one external system, now |
+| `sfk doctor --cached\|--cached-only [<doctor's flags>]` | the answer of a running `doctor --follow`, with when it was checked |
+| `sfk doctor --follow` | for UIs: keep `~/.stackfork/doctor.json` current until killed |
+| `sfk check [<id>\|main] [--explain <service>]` | validate the stack files and settings of main or of a workspace's snapshot; `--explain` shows where each variable comes from |
+| `sfk ext [<name>] [--reveal\|--copy]` | external systems: name, kind, address; one by name with its key hidden, revealed or copied |
+| `sfk ext --secrets [--reveal]` | the names of every `Secrets` entry; `sfk ext Secrets:<name>` reads one |
+
+## Stacks, config and the machine
+
+| Command | Does |
+| --- | --- |
+| `sfk stacks` | the registered stacks |
+| `sfk stacks add <folder> [--name <s>]` | register a stack and link its skills (you run it) |
+| `sfk stacks rm <s>` | unregister it and unlink its skills (you run it) |
+| `sfk config get <file>` | a stack file's text, parsed value and hash; `secrets.jsonc` gives names only |
+| `sfk config write <file> --expect <hash> [--dry-run]` | replace it with the text on stdin, after a check in a copy |
+| `sfk config edit <file> --expect <hash> [--dry-run]` | apply a JSON list of `{path, value}` or `{path, remove}` from stdin, keeping comments |
+| `sfk config secret <name> [--cs] [--remove]` | set (value on stdin) or remove a `Secrets` entry; `--cs` for `ConnectionStrings` |
+| `sfk modules [enable\|disable\|check <name>]` | the optional modules and their checks; `enable` and `disable` are yours to run |
+| `sfk settings [get [<key>] \| set <key> <value>]` | machine settings: `ui.theme`, `ui.port`, `default`, `ports.start`, `ports.windowSize`, `ports.maxWindows`, `open.<name>`, `agent` |
+| `sfk heal` | point every workspace's hooks and deny rules at this `sfk` again, after an update or a move |
+| `sfk ui [--port <n>] [--no-open]` | the [web UI](/stackfork/docs/web-ui/) on 127.0.0.1 (you run it) |
+| `sfk ui agent install\|uninstall\|status` | macOS: a launchd agent that runs `sfk ui --no-open` at login |
+| `sfk --version` | the version; with `--json` also the contract and schema numbers |
+| `sfk hook require-branch\|block-main-checkout\|session-start` | Claude Code hook entry points; see [Workspace rules](/stackfork/docs/guides/workspace-rules/) |
+
+The files `config` takes: `stack.jsonc`, `services.jsonc`, `externals.jsonc`, `personal.jsonc` and `secrets.example.jsonc`; `config get` also `secrets.jsonc`.
+
+## Commands you run, not the agent
+
+Inside a Claude session these refuse with `human-only`, because they decide what the workspace rules trust: `stacks add`, `stacks rm`, `modules enable`, `modules disable` and `ui`. `settings set` is denied in workspace sessions too.
+
+## Commands the agent runs only when asked
+
+`new`, `up`, `rm`, `gc` and `heal` change your disk or start a stack. The stackfork skill tells the agent to run them only on your request, and never to add `--force` to `rm` on its own.

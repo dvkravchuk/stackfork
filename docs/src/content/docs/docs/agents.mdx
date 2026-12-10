@@ -1,11 +1,15 @@
 ---
 title: Agents
-description: Install the stackfork plugin in Claude Code, Codex or Copilot CLI, or point any other agent at the skill folder.
+description: Install the stackfork plugin in Claude Code, Codex, Copilot CLI, Cursor or Gemini CLI, or point any other agent at the skill folder.
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 The CLI does the work; the plugin teaches your agent to drive it. It carries the stackfork skills, so the agent knows to go through `sfk aspire` and the workspace commands on its own. Install the [CLI](/stackfork/docs/install/) first: the skills call `sfk`.
+
+:::caution[Start the agent in the workspace folder]
+Open the agent with `<root>/.workspaces/<id>/` as its working folder, not a repo inside it and not a main checkout. `sfk` finds the workspace from the folder it runs in, and Claude Code loads the workspace rules from there. `sfk open <id> --claude` does this for Claude Code; for other agents, see [below](#start-the-agent-in-the-workspace-folder).
+:::
 
 ## What each agent gets
 
@@ -14,11 +18,75 @@ The CLI does the work; the plugin teaches your agent to drive it. It carries the
 | Claude Code | yes | yes | yes | yes |
 | Codex | yes | no | no | no |
 | Copilot CLI | yes | no | no | no |
-| Cursor, Gemini CLI, OpenCode, Amp, Windsurf, Cline | from a skills folder | no | no | no |
+| Cursor | yes | no | no | no |
+| Gemini CLI | yes | no | no | no |
+| OpenCode, Amp, Windsurf, Cline | from a skills folder | no | no | no |
 
 - **Band**: a strip above the Claude Code prompt to create, open and switch workspaces, with `/workspace` for the full pane. It runs `sfk` through `zsh`, so it needs macOS or Linux.
 - **Workspace guardrails**: the deny rules and hooks `sfk new` writes into a workspace with [`"agent": "claude"`](/stackfork/docs/install/#turn-on-the-agent-guardrails). They come from the CLI, not the plugin, and only Claude Code reads them.
 - **Sessions**: `sfk sessions` and `sfk open --claude` read Claude Code's own session files.
+
+## Start the agent in the workspace folder
+
+A workspace is `<root>/.workspaces/<id>/`: `repos/` with a worktree of every repo, and the files `sfk new` writes for it. Start the agent there. Every `sfk` command run from that folder or below it (`repos/api`, say) acts on this workspace. Run from anywhere else, it acts on main.
+
+Agents that sandbox their shell commands get in the way. `sfk up` and `sfk aspire` write to `~/.stackfork` and `~/.aspire`, build with `dotnet`, read the HTTPS dev certificate from the keychain, open local ports and talk to Aspire over a local socket. A `git commit` in `repos/<Folder>` writes into the main checkout's `.git`, which is outside the workspace. Let `sfk` and `git` run outside the sandbox.
+
+<Tabs syncKey="agent">
+<TabItem label="Claude Code">
+
+```sh
+sfk open 101-demo --claude
+```
+
+Or `cd ~/demo/.workspaces/101-demo && claude`. Claude Code has no sandbox by default, so everything works. With `"agent": "claude"`, the workspace rules also load from `.claude/settings.local.json`: edits to main checkouts and the stack are denied, a hook asks for a branch before the first edit, and the session starts knowing which workspace it is in. Only Claude Code gets these.
+
+</TabItem>
+<TabItem label="Codex">
+
+```sh
+codex -C ~/demo/.workspaces/101-demo
+```
+
+The default sandbox lets Codex write only inside the workspace, with no network. There `sfk ls` reports the stack as stopped, `sfk up` fails, `curl localhost` fails, and `git switch -c` in a repo fails. Codex can ask to run a failed command outside the sandbox; to skip the asking for `sfk`, add a rule:
+
+```text title="~/.codex/rules/stackfork.rules"
+prefix_rule(pattern = ["sfk"], decision = "allow")
+```
+
+Approve `git` when Codex asks, or start Codex with `--sandbox danger-full-access`, which turns the sandbox off as in Claude Code. Adding writable folders and network to the sandbox is not enough: Aspire still can't read the dev certificate.
+
+</TabItem>
+<TabItem label="Copilot CLI">
+
+```sh
+copilot -C ~/demo/.workspaces/101-demo --allow-tool 'shell(sfk:*)'
+```
+
+Trust the folder when Copilot asks. Copilot CLI has no OS sandbox: it asks before each shell command, and `--allow-tool 'shell(sfk:*)'` approves `sfk` up front. File tools stay inside the folder it started in. `curl` to a local service needs `--allow-url http://localhost`.
+
+</TabItem>
+<TabItem label="Cursor">
+
+Open the workspace file, so the window has the workspace folder and every repo in it:
+
+```sh
+cursor ~/demo/.workspaces/101-demo/101-demo.code-workspace
+```
+
+Cursor runs agent commands in a sandbox that can write only inside the workspace and blocks localhost. Let `sfk` and `git` run outside it: approve them when Cursor asks, or switch the agent's run mode to **Allowlist** or **Run Everything**. More writable paths and a `networkPolicy` in `.cursor/sandbox.json` probably don't fix it: in Codex's sandbox, Aspire still couldn't read the dev certificate.
+
+</TabItem>
+<TabItem label="Gemini CLI">
+
+```sh
+cd ~/demo/.workspaces/101-demo && gemini
+```
+
+Gemini CLI doesn't sandbox by default, so `sfk` works once you approve the command. Don't start it with `--sandbox`: that limits writes to the workspace folder. Its file tools stay in the folder it started in; add others with `--include-directories`.
+
+</TabItem>
+</Tabs>
 
 ## Install the plugin
 
@@ -69,27 +137,36 @@ Copilot CLI reads the same marketplace as Claude Code and gets the skills. The b
 In VS Code, add `dvkravchuk/stackfork` with **Chat: Manage Plugin Marketplaces** and install `stackfork` from there.
 
 </TabItem>
+<TabItem label="Cursor">
+
+A team admin imports the repo as a team marketplace: **Dashboard > Plugins & MCPs > New marketplace > Import from a repository**, with `https://github.com/dvkravchuk/stackfork`. Everyone on the team then installs `stackfork` from **Customize**, for a project or for their user. Team marketplaces need a Teams or Enterprise plan.
+
+Without one, Cursor still finds the skill in `~/.claude/skills`, which `sfk stacks add` fills, or in `~/.agents/skills` (see **Other agents**).
+
+</TabItem>
+<TabItem label="Gemini CLI">
+
+```sh
+gemini extensions install https://github.com/dvkravchuk/stackfork
+```
+
+`gemini extensions list` shows the skills under the extension. To update, run `gemini extensions update stackfork`.
+
+</TabItem>
 <TabItem label="Other agents">
 
-Most agents read skills from `~/.agents/skills`: Cursor, Gemini CLI, OpenCode, Amp, Windsurf and Codex. Link the skill there from the installed package:
+Most agents read skills from `~/.agents/skills`: OpenCode, Amp, Windsurf, and also Cursor, Gemini CLI and Codex. Link the skill there from the installed package:
 
 ```sh
 mkdir -p ~/.agents/skills
 ln -s "$(npm root -g)/stackfork/skills/stackfork" ~/.agents/skills/stackfork
 ```
 
-Cline reads `~/.cline/skills` instead: link the same folder there. Cursor, OpenCode and Amp also read `~/.claude/skills`, which `sfk stacks add` already fills.
-
-Gemini CLI can also install the skill straight from the repo:
-
-```sh
-gemini skills install https://github.com/dvkravchuk/stackfork --path cli/skills/stackfork
-```
+Cline reads `~/.cline/skills` instead: link the same folder there. OpenCode and Amp also read `~/.claude/skills`, which `sfk stacks add` already fills.
 
 </TabItem>
 </Tabs>
 
 ## Not supported
 
-- **Cursor plugins** and **Gemini CLI extensions** use manifests of their own (`.cursor-plugin/`, `gemini-extension.json`), so there is no plugin for them. Use the skills folder above.
 - Agents that don't read `SKILL.md` folders get nothing from the plugin. They can still run `sfk`: every command speaks `--json`.

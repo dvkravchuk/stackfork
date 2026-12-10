@@ -1,0 +1,106 @@
+---
+title: JSON output contract
+description: The NDJSON every sfk command prints with --json - event types, each command's data, exit codes, error codes and warning codes.
+---
+
+Every command but `aspire` and `hook` takes `--json`. This page lists what comes out. For how to use it, see [Scripting and CI](/stackfork/docs/guides/scripting/). The source of truth is the Contract section of [REFERENCE.md](https://github.com/dvkravchuk/stackfork/blob/main/REFERENCE.md#contract---json-exit-codes).
+
+## Lines
+
+stdout is NDJSON. Each line is an object with `schema` (1) and `type`. The last line is always a `result` or an `error`.
+
+| `type` | Fields | When |
+| --- | --- | --- |
+| `result` | `command`, `data` | the answer |
+| `error` | `code`, `message` | the command failed |
+| `progress` | `step`, `status` (`start`, `done`), more per step | `new`, `up`, `down`, `rm`, `gc` |
+| `log` | `source`, `stream` (`stdout`, `stderr`), `line` | output of a tool sfk ran: `aspire`, `api setup`, `rm hook`, `open.code` |
+| `warning` | `code`, `message` | something went wrong but the command went on |
+| `live` | `path`, `pid` | first line of `ls --follow` |
+| `doctor` | `path`, `pid` | first line of `doctor --follow` |
+
+`schema` goes up only on an incompatible change; a new field doesn't count.
+
+Progress steps: `ports`, `fetch`, `worktree`, `setup`, `rollback` (new); `mirror`, `aspire-start`, `wait-dashboard` (up); `aspire-stop` (down, rm); `worktree`, `rm-hooks`, `delete` (rm); `registry`, `rm-hooks`, `prune`, `snapshot` (gc).
+
+## `data` per command
+
+| Command | `data` |
+| --- | --- |
+| `ls` | `[{id, stack, state, dashboardUrl, apps: [{service, url}], portStart, portEnd, root, appHost, pid, branches}]`; with `--git` each row adds `repos` |
+| `ls <id>` | that row plus `resources: [{name, type, parent, state, health, healthReason, startedAt, urls: [{name, url}], targets, repo, healthPath, otel, sharedPorts, commands, usedBy, switches}]` |
+| `ls <id> --diff <Folder>` | `{id, folder, base, path, mergeBase, files: [{path, status, added, removed}], patch, truncated}` |
+| `new` | the `workspace.json` record plus `portStart`, `portEnd` |
+| `up` | `{id, started, dashboardUrl, apps}`; `started` is false when it already ran |
+| `down` | `{id, wasRunning, aspireExit}` |
+| `rm` | `{id, removed: [paths], kept: [{folder, branch}], archived}` |
+| `up`, `down`, `rm` with `--dry-run` | `{command, id, dryRun: true, plan, blocked, effects, problems, notes}` |
+| `gc` | `{removed: [ids], pruned: [paths], snapshots: [ids]}` |
+| `targets` | `{id, stack, file, running, uses: [{service, dep, from, kind, targets, default, chosen}], changed?}` |
+| `url` | `{url}`; app links: `[{service, url}]`, or `{service, url}` for one |
+| `path` | `{path}` |
+| `open` | `{id, opened: [{target, ok, detail}]}`, never a URL |
+| `sessions` | `{sessions: [{id, source, title, createdAt, lastActivityAt, archived, cwd, waiting}]}` |
+| `doctor` | `{checks: [{name, status, detail, stack, part, line?}]}`; tool rows add `kind`, `path`, `version`, `neededBy`; `--cached` adds `cached`, `at` |
+| `check` | `{errors: [], warnings: []}`, plus `explain` with `--explain` |
+| `ext` | `[{name, kind, host, port, url, health, missing, apiKey \| connectionString \| value}]`; one object with a name (`copied: true` with `--copy`); secrets null without `--reveal` |
+| `stacks` | `[{name, path, default, repos: [{folder, base}], idPattern, idMax}]` |
+| `stacks add` / `stacks rm` | `{name, path, skills}` / `{name, skills}` |
+| `modules` | `[{name, title, required, on, source, state, checks: [{name, status, detail, fix?}]}]` |
+| `settings` | every setting with its default; `get <key>` and `set` give `{key, value}` |
+| `config get` | `{file, path, text, hash, value, parseError?}`; `secrets.jsonc`: `{file, path, names, hash}` |
+| `config write` | `{file, path, hash, written, errors, warnings, diff}` |
+| `config edit` | as `config write`, plus `edits` |
+| `config secret` | `{name, section, removed}` |
+| `heal` | `{workspaces: [{id, stack, changed}]}` |
+| `--version` | `{version, contract, schema}` |
+| `--help` | `{usage}` |
+
+### Fields worth knowing
+
+- **`ls` rows.** `state` is `running`, `stopped`, or `orphan` (a running snapshot with no registry entry).
+- **`--git` repos.** `{folder, base, path, branch, ahead, behind, changed, unpushed, lastCommit, fetchedAt}`. `branch` is null on a detached HEAD; `ahead` and `behind` count against `origin/<base>` as of the last fetch.
+- **`switches`.** `{<dep>: {current, options, from, default, chosen, switched, unavailable}}`: `chosen` is the `sfk targets` choice, `switched` means current differs from the default.
+- **`healthReason`.** Why a resource's health checks fail, joined with `; `, null when none fails.
+- **`waiting`** (sessions). Null, or `{for, tool, detail, since}` while Claude waits for you.
+- **Dry-run `problems`.** Kinds: `uncommitted`, `unpushed`, `ignored`, `extra`, `nested-worktree`, `submodule`, `not-worktree`, `git-failed`. `blocked` is true when there are problems and no `--force`.
+
+REFERENCE.md has every field in full.
+
+## Exit codes
+
+| Code | When |
+| --- | --- |
+| 0 | done |
+| 1 | the operation failed; a `FAIL` in `doctor` too (that one still ends in a `result`) |
+| 2 | usage error: unknown command or option, missing argument, invalid id |
+| 130 | interrupted by Ctrl+C |
+| `hook` | 0 lets the tool call through, 2 blocks it (Claude Code's protocol) |
+| `aspire` | aspire's own |
+
+## Error codes
+
+| `code` | Means |
+| --- | --- |
+| `usage` | wrong arguments |
+| `invalid-id` | the id doesn't match the stack's `workspace.idPattern` or is `main` |
+| `no-stack` | no stack registered, or none by that name |
+| `bad-stack` | a stack file or its `secrets.jsonc` is missing or wrong |
+| `not-found` | no such workspace, repo, service, dependency or external system |
+| `not-running` | the stack isn't running |
+| `exists` | already there, such as a workspace id or a port the UI wants |
+| `dirty` | `rm` refuses: unsaved work |
+| `tool-missing` | a needed program isn't on `PATH` |
+| `aspire-failed` | `aspire` failed |
+| `git-failed` | `git` failed |
+| `interrupted` | Ctrl+C |
+| `human-only` | a command you run, refused inside a Claude session |
+| `module-off` | the command's module is off |
+| `not-built` | not built yet, such as turning `ports` off |
+| `changed` | `config write`/`edit`: the file changed since it was read; `--expect`: the plan changed since `--dry-run` |
+| `bad-edit` | `config edit`: an edit did not apply |
+| `failed` | anything else |
+
+Warning codes: `hook-failed`, `hook-skipped`, `tool-missing`, `not-found`, `exists`, `aspire-failed`, `git-failed`, `not-listed`, `running`, `switch-failed`, `npx-cache`, `rollback-failed`, `open-failed`, `not-parsed`, `heal-failed`, `bad-stack`.
+
+Scripts check `code` and the exit code, never the text.

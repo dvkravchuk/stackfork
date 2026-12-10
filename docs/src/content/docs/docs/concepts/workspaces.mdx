@@ -1,0 +1,158 @@
+---
+title: Workspaces
+description: One folder per task, with a git worktree of every repo, a snapshot of the stack and its own ports. How they are made, run, archived and removed.
+---
+
+import { FileTree, Aside } from '@astrojs/starlight/components';
+
+A workspace is a fork of the stack for one task. It holds a git worktree of every repo, runs its own snapshot of the stack on its own ports, and is removed when the task is done. Main and other workspaces keep running next to it.
+
+## What you get
+
+- Every repo of the stack checked out for this task, without touching your main checkouts.
+- Its own Aspire dashboard and its own ports, so two tasks never collide.
+- A VS Code workspace file and, with `"agent": "claude"`, Claude Code settings that keep the agent inside it ([Workspace rules](/stackfork/docs/guides/workspace-rules/)).
+- A safe removal: `sfk rm` refuses while work is uncommitted or unpushed.
+
+## Ask your agent
+
+- *"Start task 142 in a new workspace."*
+- *"New workspace 143-price-rounding, with web on the release branch."*
+- *"Bring 142 up."* / *"Stop 142."*
+- *"What's running?"*
+- *"What did I change in api in this workspace?"*
+- *"Remove 142."* The agent runs `sfk rm`, and when it refuses, shows you why. It never adds `--force` on its own.
+
+`new`, `up`, `rm` and `gc` change your disk or start a stack, so the agent runs them only when you ask.
+
+## On disk
+
+<FileTree>
+- repos/ the stack's root
+  - api/ main checkout
+  - quotes/
+  - web/
+  - .workspaces/
+    - 142-quote-filter/
+      - repos/
+        - api/ worktree
+        - quotes/
+        - web/
+      - workspace.json
+      - 142-quote-filter.code-workspace
+      - targets.json targets chosen with sfk targets
+      - .claude/
+        - settings.local.json
+</FileTree>
+
+The stack's snapshot lives in the stackfork folder, `~/.stackfork/run/<id>/` (`%LOCALAPPDATA%\stackfork\run\<id>\` on Windows). The port window is in `~/.stackfork/registry.json`.
+
+## Create: `sfk new`
+
+```sh
+sfk new 142-quote-filter
+sfk new 143-price-rounding --base web=release/2.4
+```
+
+`new` checks the id, checks that every main checkout is a git checkout, takes a port window, fetches every repo, then for each repo:
+
+1. adds a worktree at `origin/<base>` on a **detached HEAD** (no branch);
+2. copies the repo's `copy` entries from the main checkout (copy-on-write where the file system allows);
+3. runs the repo's `setup` commands in the worktree.
+
+`--base <Folder>=<branch>` overrides a repo's `base` for this workspace. A failure or Ctrl+C rolls back what was made.
+
+The id must match the stack's `workspace.idPattern` (default `^[a-z0-9][a-z0-9-]*$`) and `workspace.idMax` (default 24). `main` is never an id, and an id is unique on the machine.
+
+### Detached HEAD and branches
+
+stackfork never creates a branch. Each worktree starts detached at `origin/<base>`, and you or the agent name the branch:
+
+```sh
+git switch --no-track -c feature/142-quote-filter origin/main
+```
+
+Use `--no-track`: without it the base becomes the upstream, and an IDE's push would land on `main`. With Claude Code, the first edit in a detached worktree is blocked until a branch exists.
+
+### `copy` and `setup`
+
+A new worktree has only what git tracks. Ignored local files a service needs, such as `appsettings.Local.json`, go in `copy`. Installs go in `setup`, or copy `node_modules` when installs are slow:
+
+```jsonc title="stack.jsonc"
+"repos": [
+  { "folder": "api", "base": "main", "copy": ["appsettings.Local.json"] },
+  { "folder": "shop-web", "base": "main", "copy": ["node_modules"] },
+  { "folder": "admin-web", "base": "main", "setup": ["npm ci"] }
+]
+```
+
+See [Hooks and setup commands](/stackfork/docs/guides/hooks/) for how `setup` runs.
+
+## Run: `sfk up` and `sfk down`
+
+```sh
+sfk up 142-quote-filter
+sfk down 142-quote-filter
+```
+
+`up` mirrors the stack folder into the snapshot, writes `appsettings.Workspace.json` (the workspace's name, port window and repos folder), and runs `aspire start --isolated` on it. It prints the dashboard URL and a line per app.
+
+The snapshot leaves out `.git`, `bin`, `obj`, `node_modules`, `.aspire`, `.vs`, `secrets.jsonc`, `personal.jsonc` and the stack's `snapshot.skip`. Secrets are read from main's stack folder, never copied.
+
+<Aside>
+A running workspace doesn't see stack changes. `sfk down` first, then `sfk up`. Running `up` on a running stack only prints its links.
+</Aside>
+
+`up`, `down` and `rm` take `--dry-run`: the plan, step by step, and a hash. `--expect <plan>` runs the command only while the plan is still that one. See [Scripting](/stackfork/docs/guides/scripting/#preview-then-run).
+
+## See it: `sfk ls`
+
+```sh
+sfk ls                       # every stack, main first
+sfk ls --git                 # plus each repo's branch, changes, unpushed commits
+sfk ls 142-quote-filter      # its resources: state, health, URLs, targets
+sfk ls 142-quote-filter --diff api
+```
+
+`--git` reads git on every call and never fetches, so "behind" is as fresh as your last fetch. `--diff` lists a repo's changes since it left `origin/<base>`: commits, uncommitted edits and untracked files together.
+
+## Remove: `sfk rm`
+
+```sh
+sfk rm 142-quote-filter
+```
+
+`rm` stops the stack, removes the worktrees, runs the `rm` command of each [hook](/stackfork/docs/guides/hooks/) the workspace used, then deletes the snapshot, the folder and the registry entry. Run it from outside the workspace. It never deletes your branches.
+
+Without `--force` it refuses when it finds:
+
+- uncommitted changes, submodules included;
+- commits on no remote branch, detached or not;
+- a submodule with a stash or unpushed commits;
+- another worktree inside, such as a Claude session's `.claude/worktrees/*`;
+- ignored files that are not build output (`node_modules`, `bin`, `obj`, `dist`, `target`, `.venv`, logs and the like are fine, and so are the repo's `copy` entries);
+- files in the workspace folder that `new` didn't create.
+
+It says what it found. Commit and push, add names to the stack's `rm.disposable`, or use `--force` once you have checked.
+
+### Archive notes before removal
+
+Some tools keep notes in the workspace folder. Name them in `rm.archive`, and `rm` copies them to `~/.stackfork/archive/<id>/<UTC time>/` before it deletes anything:
+
+```jsonc title="stack.jsonc"
+"rm": { "archive": ["NOTES.md", "plans"], "disposable": ["*.tmp"] }
+```
+
+## Tidy up: `sfk gc`
+
+```sh
+sfk gc
+```
+
+`gc` drops registry entries whose folder is gone and runs their hooks' clean-up, prunes stale worktree entries under `.workspaces`, and removes snapshots no workspace owns. It never touches a running stack.
+
+## Related
+
+- [Ports and resources](/stackfork/docs/concepts/ports/): the port window.
+- [Targets and environments](/stackfork/docs/concepts/targets/): choices kept per workspace.
+- [CLI commands](/stackfork/docs/reference/cli/#workspaces): every flag.

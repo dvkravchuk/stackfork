@@ -1,0 +1,146 @@
+---
+title: Ports and resources
+description: Each workspace gets its own window of ports, its own Redis and its own names on shared systems, so parallel tasks never collide.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Each workspace runs on its own window of ports and starts its own copy of every local resource, such as Redis. A name shared by everyone on an environment, such as a vhost or a topic prefix, gets a per-workspace suffix. Two tasks can run side by side and never see each other's traffic.
+
+## What you get
+
+- Main on the ports your team already knows; each workspace on its own 100 ports.
+- App links that stay the same for a workspace, so bookmarks and auth callbacks keep working.
+- A Redis per workspace, started and stopped with it.
+- Per-workspace namespaces on shared brokers, created on first use and removed with the workspace.
+
+## Ask your agent
+
+- *"What's the URL of web in 142?"* `sfk url 142-quote-filter web`
+- *"Which ports does 142 use?"* `sfk ls`
+- *"api won't start: address already in use."* It checks `sfk ls` for a `shared-ports` resource another stack runs, and tells you which.
+
+The agent asks `sfk url` instead of computing a port: a workspace's ports differ from main's.
+
+## The port window
+
+| Who | Ports |
+| --- | --- |
+| main | the `ports` in `services.jsonc` |
+| a workspace | `portStart + workspacePorts[endpoint]` for pinned endpoints; every other endpoint gets a free port from the rest of the window |
+
+The pool is one per machine: by default windows of 100 ports from 23000, at most 70 of them, so the first workspace gets 23000-23099 and the next free window goes to the next one. Change it in the [machine config](/stackfork/docs/install/#the-machine-config):
+
+```sh
+sfk settings set ports.start 41000
+sfk settings set ports.windowSize 100
+sfk settings set ports.maxWindows 70
+```
+
+The window is recorded in `~/.stackfork/registry.json` when `sfk new` runs and freed by `sfk rm`.
+
+### Pin an app: `workspacePorts`
+
+An endpoint without a pin gets whatever port is free in the window when the AppHost starts. Pin the ones people open in a browser, so their URL stays put:
+
+```jsonc title="Sample.Stack/services.jsonc (web)"
+"web": {
+  "project": "web/web.csproj",
+  "ports": { "http": 5100 },
+  "workspacePorts": { "http": 0 },
+  "home": "/"
+}
+```
+
+Main serves `web` on 5100; a workspace with `portStart` 23000 on 23000. Offsets must be unique across the stack. Unpinned ports start past the largest offset. A service with `home` must pin its home endpoint.
+
+### Tell the service its port
+
+Aspire passes the port to a .NET project. Anything else reads it from a variable or an argument, with the endpoint's `targetPort`:
+
+```jsonc
+"env": { "PORT": "{self.http.targetPort}" }
+"args": ["--", "--port", "{self.http.targetPort}"]
+```
+
+An ASP.NET project with `Kestrel:Endpoints` in its appsettings ignores `ASPNETCORE_URLS`. Give it its URL in a workspace only:
+
+```jsonc
+"workspaceEnv": { "Kestrel:Endpoints:Http:Url": "{self.http.url}" }
+```
+
+### Ports hardcoded in code: `sharedPorts`
+
+When product code hardcodes a port, set `"sharedPorts": true`. The service keeps main's ports in every stack, so only one stack at a time can run it; a second one fails to bind. `sfk ls <id>` marks it `shared-ports`.
+
+### A list of allowed ports: pool endpoints
+
+An identity provider often allows redirect URIs on only a few local ports. Give the endpoint a list:
+
+```jsonc
+"ports": { "https": [5000, 5100, 5200] }
+```
+
+When the service starts, its tokens (`{self.https.url}`, `{self.https.port}`) take the first port of the list that no other running stack holds and nothing listens on. It keeps the port until its stack stops or the target is switched. With the whole list taken, the start fails and names each holder; `sfk doctor` lists them too. Use the tokens only in the `envByTarget` entry that needs the port.
+
+### Main and Aspire's free-port range
+
+Aspire picks free ports for main from `ASPIRE_PROXYLESS_ENDPOINT_PORT_RANGE`. A generated AppHost sets it to `10000` up to the pool start minus one, so main never lands in a workspace's window. With your own AppHost, set it yourself; `sfk doctor` checks it.
+
+<Aside type="note" title="Windows">
+Windows reserves some port ranges (Hyper-V, WSL). `sfk doctor` compares the windows with `netsh interface ipv4 show excludedportrange protocol=tcp` and warns on an overlap. Move the pool with `ports.start` if it does.
+</Aside>
+
+## A Redis per workspace
+
+A local resource is just a service. Every stack that starts it runs its own copy on its own port:
+
+```jsonc title="Sample.Stack/services.jsonc"
+"redis-local": {
+  "command": "redis-server",
+  "args": ["--port", "{self.tcp.targetPort}", "--save", "", "--appendonly", "no"],
+  "ports": { "tcp": 6380 },
+  "autoStart": true
+}
+```
+
+Consumers point at it with `localhost:{redis-local.tcp.port}`. Main uses 6380, a workspace a port of its window.
+
+## Names on shared systems
+
+A broker, a bus or a temp folder shared by everyone on an environment needs a name per workspace. Three tokens give one:
+
+| Token | In main | In workspace `142-quote-filter` |
+| --- | --- | --- |
+| `{workspace}` | empty | `142-quote-filter` |
+| `{-workspace}` | empty | `-142-quote-filter` |
+| `{-ws}` | empty | `-ws-142_quote_filter` |
+
+`{-ws}` turns every `-` of the id into `_`, so one workspace's prefix never starts another's: `auth` and `auth-x` give `-ws-auth` and `-ws-auth_x`.
+
+```jsonc title="Sample.Stack/services.jsonc (quotes)"
+"env": { "QUOTES_NAMESPACE": "{workspace}", "QUOTES_BUS": "quotes{-ws}" }
+```
+
+```jsonc title="externals.jsonc"
+"rabbitmq": {
+  "env": { "RabbitMq:Url": "{url}" },
+  "local": { "url": "amqp://localhost/{workspace}" }
+}
+```
+
+Main gets vhost `/`, a workspace its own. Something has to create that vhost before a service uses it, and remove it after: that is a [hook](/stackfork/docs/guides/hooks/).
+
+```jsonc title="stack.jsonc"
+"hooks": [
+  { "when": "rabbitmq=local",
+    "up": "[ -z \"{workspace}\" ] || rabbitmqctl add_vhost \"{workspace}\"",
+    "rm": "rabbitmqctl delete_vhost \"{workspace}\"" }
+]
+```
+
+## Related
+
+- [Containers](/stackfork/docs/concepts/containers/): host ports and container ports.
+- [Hooks and setup commands](/stackfork/docs/guides/hooks/): create and remove per-workspace resources.
+- [Troubleshooting](/stackfork/docs/help/troubleshooting/#a-port-is-already-in-use): port errors.

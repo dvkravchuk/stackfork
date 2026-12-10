@@ -10,22 +10,23 @@ Run the stack over your main checkouts, then fork it for a task.
 ## Start main
 
 ```sh
-sfk aspire start
+sfk up main
+sfk aspire resource web start
 sfk ls
 sfk url main
 ```
 
-`sfk aspire` runs `aspire` against the current stack: main here, a workspace inside its folder. Main runs on the stack's usual ports. `sfk ls` shows the dashboard link, with its login token, and the app links. With several stacks, `--stack <name>` or `STACKFORK_STACK` picks one.
+`sfk up main` starts main's AppHost on the stack's usual ports, with the targets chosen by `sfk targets main`. Services start only when asked. `sfk aspire` runs `aspire` against the current stack: main here, a workspace inside its folder. `sfk ls` shows the dashboard link, with its login token, and the app links. With several stacks, `--stack <name>` or `STACKFORK_STACK` picks one.
 
 ## Fork a workspace
 
-A workspace is a fork of the stack for one task: worktrees of every repo, plus its own copy of the stack in its own window of 100 ports.
+A workspace is a fork of the stack for one task: worktrees of every repo, plus its own copy of the stack in its own window of 100 ports. [Workspaces](/stackfork/docs/concepts/workspaces/) covers each step.
 
 ```sh
 $ sfk new 101-demo
 101-demo: ports 23000-23099
 api, quotes, web: worktrees at origin/main
-created ~/demo/.workspaces/101-demo
+created ~/demo/repos/.workspaces/101-demo
 
 $ sfk up 101-demo
 $ sfk ls 101-demo
@@ -120,7 +121,7 @@ Exit codes are part of the contract:
 | `2`  | usage error |
 | `130` | Ctrl+C    |
 
-Error codes are short words such as `not-found`, `invalid-id`, `no-stack`, `dirty` and `not-running`; scripts check the code, never the message. [REFERENCE.md](https://github.com/dvkravchuk/stackfork/blob/main/REFERENCE.md) lists every command's `data`, the codes and the event types.
+Error codes are short words such as `not-found`, `invalid-id`, `no-stack`, `dirty` and `not-running`; scripts check the code, never the message. [JSON output contract](/stackfork/docs/reference/json/) lists every command's `data`, the codes and the event types; [Scripting and CI](/stackfork/docs/guides/scripting/) shows how to use them.
 
 ```sh
 sfk ls --json | tail -n 1 | jq '.data[] | {id, state, apps}'

@@ -172,8 +172,11 @@ use. stackfork generates an [Aspire](https://aspire.dev) AppHost from it: one wo
 service as a plain process or as a container, and mix both in one stack; Docker is needed only for the
 containers. Your product repos stay as they are; teammates keep running them from their IDE without stackfork.
 
-A service can be a .NET project, an npm or yarn app (Node, TypeScript, React, Angular), a Python script, any
-command (`cargo run`, `go run`, ...), or a container from an image or a Dockerfile: see [Languages](https://dvkravchuk.github.io/stackfork/docs/languages/).
+**Any language.** If it runs as a process or a container, stackfork runs it: ports isolated per workspace, logs
+and status for the agent. .NET, Node (TypeScript, React, Angular) and Python use Aspire's own integrations;
+Rust, Go, Java and the rest run as a plain command (`cargo run`, `go run`, ...) or a container. Traces and metrics
+show up for services that send OpenTelemetry. The samples cover seven of them as examples: see
+[Languages](https://dvkravchuk.github.io/stackfork/docs/languages/).
 
 ```
 my.stack/
@@ -197,6 +200,13 @@ claude plugin install stackfork@stackfork
 sfk stacks add ~/my.stack --name my                  # register your stack
 sfk ui                                               # the web UI
 ```
+
+> [!IMPORTANT]
+> **Start your agent in the workspace folder.** Open it with `<root>/.workspaces/<id>/` as its working folder
+> (`sfk open <id> --claude` does this for Claude Code), not a repo inside it or a main checkout. `sfk` finds the
+> workspace from the folder it runs in, and Claude Code loads the workspace rules from there. Agents that sandbox
+> shell commands (Codex, Cursor) must let `sfk` and `git` run outside the sandbox: see
+> [Agents](https://dvkravchuk.github.io/stackfork/docs/agents/#start-the-agent-in-the-workspace-folder).
 
 No stack yet? Ask your agent to "set up stackfork for these repos". Other agents:
 [Codex, Copilot and more](https://dvkravchuk.github.io/stackfork/docs/agents/).
@@ -224,7 +234,7 @@ Next: [what a stack is made of](https://dvkravchuk.github.io/stackfork/docs/conf
 | `cli/` | the `stackfork` CLI (npm), its web UI (`sfk ui`) and the Claude Code skill |
 | `src/Stackfork.Hosting/` | the .NET library a stack's AppHost references |
 | `integrations/claude-code/` | the Claude Code plugin: the stackfork band, and the skills from `cli/skills` |
-| `samples/` | two stacks to try it on: `Sample.Stack` (.NET) and `Polyglot.Stack` (React, Angular, TypeScript, Python, Rust, Node, .NET) |
+| `samples/` | two example stacks: `Sample.Stack` (.NET) and `Polyglot.Stack` (React, Angular, TypeScript, Python, Rust, Node and .NET side by side) |
 | `docs/` | the docs site |
 | [`REFERENCE.md`](REFERENCE.md) | every command, file and `--json` field |
 

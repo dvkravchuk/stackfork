@@ -59,8 +59,10 @@ looks like a broken local stack.
 
 | Field | Meaning |
 |---|---|
-| `project` / `yarn` / `command` | exactly one: `<RepoFolder>/<path>.csproj`, `<RepoFolder>[/dir]` (a yarn app), or an executable on PATH, run in the stack folder |
-| `script` | yarn script, default `start` |
+| `project` / `yarn` / `npm` / `python` / `command` / `image` / `dockerfile` | exactly one: `<RepoFolder>/<path>.csproj`; `<RepoFolder>[/dir]` (a yarn or npm app, `script` picks the script); `<RepoFolder>/<path>.py` (Aspire makes `.venv` and installs `requirements.txt`); an executable on PATH (with `cwd`, run in `<RepoFolder>[/dir]`, else in the stack folder); a container image such as `redis:7`; `<RepoFolder>/<path>/Dockerfile` (its folder is the build context) |
+| `cwd` | only with `command`: `<RepoFolder>[/dir]` to run it in, so a workspace runs its own worktree |
+| `containerPorts` | only with `image` or `dockerfile`: `{"<endpoint>": <port inside the container>}`; `ports` is the host port in main, a workspace moves it into its window |
+| `script` | yarn or npm script, default `start` |
 | `launchProfile` | omitted = no profile; must exist in the project's `Properties/launchSettings.json` |
 | `ports` | `{endpoint: port}`: creates the endpoint or moves the profile's one; never proxied. `{endpoint: [port, ...]}`: a pool endpoint, see Workspaces |
 | `workspacePorts` | `{endpoint: offset}`: `PortStart + offset` in a workspace; other endpoints get a port from the window |
@@ -173,7 +175,7 @@ secret in `personal.jsonc`. `Services` only names services and `uses` entries th
   `STACKFORK_STACK`, `STACKFORK_STACK_DIR`, `STACKFORK_ROOT`, `STACKFORK_PORT_START`, `STACKFORK_APPHOST_DIR`,
   `STACKFORK_SECRETS` and `STACKFORK_PERSONAL`.
 - The resource waits for it (120 s); a failure is a warning in the resource's console log, and the resource starts anyway.
-- In a workspace a successful `up` adds its `when` to `hooks.done` in the snapshot; `rm` is for `sfk rm` and `sfk gc`,
+- In a workspace `up` adds its `when` to `hooks.done` just before it runs (a failed `up` too) in the snapshot; `rm` is for `sfk rm` and `sfk gc`,
   which run it only for a hook listed there.
 - Commands come from PATH, and a Homebrew tool in `/opt/homebrew/sbin` often isn't on it: add that in the hook.
 

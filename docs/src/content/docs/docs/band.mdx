@@ -1,0 +1,56 @@
+---
+title: stackfork band
+description: A strip above the Claude Code prompt that shows the workspace you are in, its apps and what Doctor found, and opens, starts and switches workspaces in one click.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The band is a strip right above the Claude Code prompt. It shows the workspace your session is in, its state, its apps and what Doctor found, with a button for each next step. You never leave the chat to start a service or open the dashboard.
+
+<Aside type="note">
+The band is Claude Code only. It comes with the stackfork plugin and runs `sfk` through `zsh`, so it needs macOS or Linux.
+</Aside>
+
+## Install
+
+Install the plugin ([Agents](/stackfork/docs/agents/)):
+
+```text
+/plugin marketplace add dvkravchuk/stackfork
+/plugin install stackfork@stackfork
+/reload-plugins
+```
+
+The band needs the CLI on your login shell's `PATH`.
+
+## The band
+
+In a workspace session, the band names the workspace, says whether it runs and how many of its apps are up, and lists them: the Aspire dashboard, then each app with its address. An unhealthy app gets **Restart**; one that isn't started gets **Start**.
+
+<img src="/stackfork/band/band-apps.png" width="824" height="297" alt="The stackfork band above the Claude Code prompt: workspace 101-demo, 2 of 3 apps running, with its apps listed: Aspire UI, web, api (unhealthy, with Restart) and quotes (not started, with Start)." />
+
+The buttons on the right:
+
+- **VS Code**: your `open.code` command from the [machine config](/stackfork/docs/install/#the-machine-config), on the workspace.
+- **Chrome**: the workspace's own Chrome, brought to the front, when the `playwright` [module](/stackfork/docs/concepts/modules/) is on and ready.
+- **Apps**: show or hide the list.
+- **Up**, when the workspace is stopped.
+- **⚠**: what Doctor found, each problem with its fix command, and **Run again** or **Open Doctor**.
+- **⋯**: **All workspaces** (the pane below), **New workspace**, and **Stop stack**, which asks first.
+
+## The Workspaces pane
+
+Type `/workspace` for every workspace of the stack as one row: main, each workspace with its state, its Claude sessions, and its buttons. **New workspace** makes one, and a row's **⋯** stops or removes that workspace after asking. A row whose last start failed says so, and points to Doctor.
+
+<img src="/stackfork/band/band-pane.png" width="1040" height="479" alt="The Workspaces pane: main, 101-demo running with its apps listed, 102-quote-cache whose last start failed, and 103-price-rounding." />
+
+The session marker (**this session**) shows which row your chat is in. A sessions menu on a row opens one of that workspace's Claude sessions.
+
+## Where the data comes from
+
+The band runs the same `sfk ... --json` commands as the [web UI](/stackfork/docs/web-ui/): `sfk ls`, `sfk doctor --cached`, `sfk modules`, `sfk sessions`, `sfk open`, `sfk up` and `sfk down`. While `sfk ui` runs, their answers come from its watchers and are seconds old.
+
+## Related
+
+- [Web UI](/stackfork/docs/web-ui/): the same controls, in a browser.
+- [Agents](/stackfork/docs/agents/): what each agent gets.

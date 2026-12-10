@@ -1,0 +1,123 @@
+---
+title: Your first stack in 10 minutes
+description: Run the sample stack, fork it for a task, then let your agent write a stack for your own repos.
+---
+
+import { Steps, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+In this tutorial you run the sample stack, fork it for a task, switch a dependency, and clean up. Then you ask your agent to make a stack from your own repos.
+
+You need the [CLI and the plugin](/stackfork/docs/install/) installed. On Windows, run the commands in Git Bash.
+
+:::caution[Start your agent in the workspace folder]
+Open it with `<root>/.workspaces/<id>/` as its working folder (`sfk open <id> --claude` does this for Claude Code), not a repo inside it or a main checkout. `sfk` finds the workspace from the folder it runs in, and Claude Code loads the workspace rules from there. Agents that sandbox shell commands (Codex, Cursor) must let `sfk` and `git` run outside the sandbox: see [Agents](/stackfork/docs/agents/#start-the-agent-in-the-workspace-folder).
+:::
+
+## Part 1: the sample stack
+
+<Steps>
+
+1. **Get the sample.** `setup.sh` copies three small .NET repos into `~/demo/repos`, each a git repo with a local origin, and two stacks next to them.
+
+   ```sh
+   git clone https://github.com/dvkravchuk/stackfork.git
+   stackfork/samples/setup.sh ~/demo
+   ```
+
+2. **Register the stack.** Run this yourself, in your own terminal: it refuses inside an agent session.
+
+   ```sh
+   sfk stacks add ~/demo/Sample.Stack --name sample
+   sfk doctor
+   ```
+
+   `sfk doctor` checks your tools, the stack files and the external systems. The sample has one, `dev-quotes` on `https://example.com/`.
+
+3. **Make a workspace.** Ask your agent: *"Start task 101 in a new workspace."* It runs:
+
+   ```sh
+   sfk new 101-demo
+   ```
+
+   You get `~/demo/repos/.workspaces/101-demo/` with a worktree of `api`, `quotes` and `web`, and a window of 100 ports.
+
+4. **Bring it up.** *"Bring 101-demo up and start the web app."*
+
+   ```sh
+   sfk up 101-demo
+   sfk aspire --ws 101-demo resource web start
+   sfk url 101-demo
+   ```
+
+   `sfk up` prints the dashboard link with its login token. Services start only when asked; `redis-local` is the exception, it has `autoStart`.
+
+5. **Switch a dependency.** *"Point api at the quotes service on dev."*
+
+   ```sh
+   sfk targets 101-demo api.quotes=dev
+   ```
+
+   `api` now reads its quotes from `https://example.com/`, which answers with an HTML page, not a quote. Ask the agent why the quote looks wrong: it finds the switch and offers to go back with `sfk targets 101-demo api.quotes=`.
+
+6. **Look at it.** Run `sfk ui` in your terminal. The Workspaces page shows `101-demo` running, and its Services tab shows `quotes` switched to `dev`.
+
+7. **Clean up.**
+
+   ```sh
+   sfk down 101-demo
+   sfk rm 101-demo
+   ```
+
+   `sfk rm` stops the stack, runs the clean-up of the hooks the workspace used, and removes the worktrees and the folder. Branches stay.
+
+</Steps>
+
+<Aside type="tip">
+The sample also has `Polyglot.Stack`: React, Angular, TypeScript, Python, Rust, Node and .NET in one stack. See [Languages](/stackfork/docs/languages/).
+</Aside>
+
+## Part 2: your own repos
+
+The `stackfork-init` skill writes a stack for you. It reads your repos, asks only what the code can't tell, writes the files and validates them. It never changes a repo and never registers the stack.
+
+<Steps>
+
+1. **Put the repos under one folder.** For example `~/src/shop/` holding `Shop`, `Shop.Platform` and `Shop.Web.Client`. The skill asks you to move or clone them there if they aren't.
+
+2. **Ask your agent.** In a session started in that folder:
+
+   > Set up stackfork for these repos.
+
+   It asks three things in one message: which repos, where the stack folder goes (default `<root>/<Name>.Stack`), and which deployed environments the services talk to besides local.
+
+3. **Check its plan.** It reads launch profiles, `package.json` scripts, Vite and Angular configs, Python and Rust projects, `appsettings.*.json` and `.env` files, then shows a table: each service, how it runs, its ports, health path and dependencies with their targets. Under it come its guesses and the secrets it found, by name only. Say which secrets you will give and which stay empty for now.
+
+4. **Let it write and validate.** It writes `stack.jsonc`, `services.jsonc`, `externals.jsonc`, `secrets.example.jsonc`, `secrets.jsonc`, `personal.jsonc` and a `.gitignore`, then runs:
+
+   ```sh
+   sfk check --stack ~/src/shop/Shop.Stack
+   sfk doctor --only stack --stack ~/src/shop/Shop.Stack
+   ```
+
+   Both accept a stack folder that isn't registered yet. Warnings about empty secrets are expected.
+
+5. **Register it and fill the secrets.** In your own terminal:
+
+   ```sh
+   sfk stacks add ~/src/shop/Shop.Stack --name shop
+   sfk config secret catalog-api-dev                 # the value on stdin
+   sfk config secret shop-sql-dev --cs               # a connection string
+   sfk doctor
+   ```
+
+6. **Run it.** `sfk up main` and start a service, or `sfk new <id>` for your first task.
+
+</Steps>
+
+If the stack folder should be its own git repo, run `git init` there yourself; `secrets.jsonc` and `personal.jsonc` are already gitignored.
+
+## Next
+
+- [Workspaces](/stackfork/docs/concepts/workspaces/): what `new`, `up` and `rm` do on disk.
+- [Targets and environments](/stackfork/docs/concepts/targets/): `local`, `dev` and `stage` per dependency.
+- [Configure a stack](/stackfork/docs/configure/): the files, key by key.

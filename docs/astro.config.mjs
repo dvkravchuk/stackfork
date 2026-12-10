@@ -30,11 +30,59 @@ export default defineConfig({
 				{
 					label: 'Start here',
 					items: [
+						{ label: 'Introduction', slug: 'docs/introduction' },
 						{ label: 'Install', slug: 'docs/install' },
-						{ label: 'Configure a stack', slug: 'docs/configure' },
+						{ label: 'Your first stack in 10 minutes', slug: 'docs/first-stack' },
 						{ label: 'Run it', slug: 'docs/run' },
-						{ label: 'Languages', slug: 'docs/languages' },
+					],
+				},
+				{
+					label: 'Concepts',
+					items: [
+						{ label: 'Workspaces', slug: 'docs/concepts/workspaces' },
+						{ label: 'Targets and environments', slug: 'docs/concepts/targets' },
+						{ label: 'Secrets', slug: 'docs/concepts/secrets' },
+						{ label: 'Ports and resources', slug: 'docs/concepts/ports' },
+						{ label: 'Containers', slug: 'docs/concepts/containers' },
+						{ label: 'Logs, traces and health', slug: 'docs/concepts/observability' },
+						{ label: 'Doctor', slug: 'docs/concepts/doctor' },
+						{ label: 'Modules', slug: 'docs/concepts/modules' },
+					],
+				},
+				{
+					label: 'Clients',
+					items: [
 						{ label: 'Agents', slug: 'docs/agents' },
+						{ label: 'Web UI', slug: 'docs/web-ui' },
+						{ label: 'stackfork band', slug: 'docs/band' },
+					],
+				},
+				{
+					label: 'Guides',
+					items: [
+						{ label: 'Languages', slug: 'docs/languages' },
+						{ label: 'Configure a stack', slug: 'docs/configure' },
+						{ label: 'Hooks and setup commands', slug: 'docs/guides/hooks' },
+						{ label: 'Use your own AppHost', slug: 'docs/guides/apphost' },
+						{ label: 'Scripting and CI with --json', slug: 'docs/guides/scripting' },
+						{ label: 'Workspace rules for agents', slug: 'docs/guides/workspace-rules' },
+					],
+				},
+				{
+					label: 'Reference',
+					items: [
+						{ label: 'CLI commands', slug: 'docs/reference/cli' },
+						{ label: 'Configuration files', slug: 'docs/reference/configuration' },
+						{ label: 'Environment variables', slug: 'docs/reference/environment' },
+						{ label: 'JSON output contract', slug: 'docs/reference/json' },
+					],
+				},
+				{
+					label: 'Help',
+					items: [
+						{ label: 'Troubleshooting', slug: 'docs/help/troubleshooting' },
+						{ label: 'FAQ', slug: 'docs/help/faq' },
+						{ label: 'Comparison', slug: 'docs/help/comparison' },
 					],
 				},
 			],

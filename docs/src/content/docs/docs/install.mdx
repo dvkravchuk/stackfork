@@ -120,7 +120,11 @@ sfk doctor
 
 You run `sfk stacks add` and `sfk stacks rm` yourself: inside a Claude session they refuse, since they decide which stack the workspace rules trust. `sfk stacks add` writes the stack into the machine config and links skills for Claude into `~/.claude/skills`: the generic `stackfork` skill that comes with the package, and the folders in the stack's `skills[]`. On Windows the link is a junction, or a copy where neither works; run `stacks add` again after an update to refresh a copy.
 
-Next, [look at what a stack is made of](/stackfork/docs/configure/), or skip to [Run it](/stackfork/docs/run/).
+Next, follow [Your first stack in 10 minutes](/stackfork/docs/first-stack/), [look at what a stack is made of](/stackfork/docs/configure/), or skip to [Run it](/stackfork/docs/run/).
+
+:::caution[Start your agent in the workspace folder]
+Open it with `<root>/.workspaces/<id>/` as its working folder (`sfk open <id> --claude` does this for Claude Code), not a repo inside it or a main checkout. `sfk` finds the workspace from the folder it runs in, and Claude Code loads the workspace rules from there. Agents that sandbox shell commands (Codex, Cursor) must let `sfk` and `git` run outside the sandbox: see [Agents](/stackfork/docs/agents/#start-the-agent-in-the-workspace-folder).
+:::
 
 ## The machine config
 
@@ -172,7 +176,7 @@ Add `"agent": "claude"` to the machine config.
 }
 ```
 
-With this set, every workspace gets `.claude/settings.local.json`. Edits to your main checkouts and to the stack are blocked, a hook asks for a branch before the first edit, and a SessionStart hook tells Claude where the code is, which repos have no branch yet and whether the stack runs.
+With this set, every workspace gets `.claude/settings.local.json` ([Workspace rules](/stackfork/docs/guides/workspace-rules/)). Edits to your main checkouts and to the stack are blocked, a hook asks for a branch before the first edit, and a SessionStart hook tells Claude where the code is, which repos have no branch yet and whether the stack runs.
 
 :::tip
 Repo `CLAUDE.md` files keep working. Claude loads them when it opens a file in that repo.

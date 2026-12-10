@@ -1,0 +1,95 @@
+---
+title: Web UI
+description: sfk ui opens a local page over the same sfk commands. A tour of its pages and how it is kept local.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+`sfk ui` opens a local web page over the same `sfk` commands your agent runs. Every button shows the command it runs, so what you see in the UI is what the agent sees in the terminal. Use it to watch workspaces, switch targets, start and stop services, edit the stack and read what Doctor found.
+
+```sh
+sfk ui
+```
+
+It listens on `http://127.0.0.1:7311/` and opens your browser. Run it in your own terminal: it refuses inside an agent session. Ctrl+C stops it; jobs it started, such as an `up`, keep running.
+
+| Flag | Does |
+| --- | --- |
+| `--port <n>` | listen on another port (default: the `ui.port` setting, 7311) |
+| `--no-open` | don't open a browser |
+
+Run `sfk ui` again while it runs and it opens the same page instead of a second server.
+
+## Workspaces
+
+The home page: main and every workspace of the stack as a card, with its state, port window, apps, how many services run, the targets it switched and each repo's branch and last commit. Filter by Running, Stopped or Needs you. Buttons open Claude or the dashboard, and run Up, Down and Remove. Remove shows what `sfk rm --dry-run` found before anything happens.
+
+<img class="dark:sl-hidden" src="/stackfork/ui/workspaces-light.png" width="1280" height="820" alt="The Workspaces page: main stopped, 101-demo running with 4 of 4 services, its repos and buttons for Claude, Dashboard, Down and Remove." />
+<img class="light:sl-hidden" src="/stackfork/ui/workspaces-dark.png" width="1280" height="820" alt="" />
+
+**New workspace** (top right) is `sfk new`: an id, a base branch per repo, and the targets it starts on. The new workspace then shows as a card, stopped, with its port window and detached worktrees:
+
+<img class="dark:sl-hidden" src="/stackfork/ui/flow-new-workspace-light.png" width="1052" height="257" alt="Workspace 142-quote-filter: stopped, ports 41300-41399, a detached worktree of api, quotes and web, with Up and Remove buttons." />
+<img class="light:sl-hidden" src="/stackfork/ui/flow-new-workspace-dark.png" width="1052" height="257" alt="" />
+
+## A workspace
+
+Click a workspace for its own page, with four tabs.
+
+- **Overview**: its apps, the Aspire dashboard link, the port window, its targets and its repos. Click a repo for its changes since it left its base (`sfk ls <id> --diff <Folder>`).
+- **Services**: every resource with its state and health. Pick one for its URLs, repo, health check, Start, Stop, Restart and Logs, and its **Points at** panel: each dependency with its targets, the current one pressed. Picking another asks first, then switches; a running service restarts, and only that one.
+- **Logs**: the Aspire dashboard's console logs, in a new tab.
+- **Sessions**: the Claude sessions started in this workspace (with the `sessions` module).
+
+<img class="dark:sl-hidden" src="/stackfork/ui/services-light.png" width="1280" height="820" alt="The Services tab of workspace 101-demo: four services running and healthy, api selected, and its dependency quotes switched to dev in this workspace." />
+<img class="light:sl-hidden" src="/stackfork/ui/services-dark.png" width="1280" height="820" alt="" />
+
+## Sessions
+
+Every Claude session of the stack's workspaces, newest first, and which ones wait for you: a permission prompt, a question. Open or resume one from here. Shown with the `sessions` module on.
+
+## Systems
+
+The stack's external systems, from `sfk ext` and `sfk doctor`: each connection string and deployed service with its kind, address and whether it answers. **Check logins** runs Doctor's network part. A key is masked; **Copy** puts it on the clipboard without showing it. Shown with the `targets` module on.
+
+<img class="dark:sl-hidden" src="/stackfork/ui/flow-ext-light.png" width="302" height="278" alt="dev-quotes in sfk ui: https://example.com/ answers 200 on its health check; its API key is masked, and Copy puts it on the clipboard without showing it." />
+<img class="light:sl-hidden" src="/stackfork/ui/flow-ext-dark.png" width="302" height="278" alt="" />
+
+## Config
+
+The stack files as a form: repos, workspace rules, hooks, services, externals and `personal.jsonc`. A **JSONC** tab shows the text. **Save** runs `sfk config write` or `sfk config edit`: the new text is checked in a copy of the stack first, and only a clean `sfk check` replaces the file. Comments stay. If someone changed the file since you opened it, the save is refused.
+
+`secrets.jsonc` shows names only; a value goes through `sfk config secret`.
+
+<img class="dark:sl-hidden" src="/stackfork/ui/config-light.png" width="1280" height="820" alt="The Config page: the api service of services.jsonc as a form, with its project, ports, health check and its dependencies." />
+<img class="light:sl-hidden" src="/stackfork/ui/config-dark.png" width="1280" height="820" alt="" />
+
+## Health
+
+What `sfk doctor` found: modules and their checks, tools with versions and paths and why each is needed, the stack checks and the external systems. **Run again** checks now.
+
+<img class="dark:sl-hidden" src="/stackfork/ui/health-light.png" width="1280" height="760" alt="The Health page: no problems, modules ready, and the tools git and dotnet with their versions." />
+<img class="light:sl-hidden" src="/stackfork/ui/health-dark.png" width="1280" height="760" alt="" />
+
+## Settings
+
+The gear icon: turn modules on and off, pick the theme (light, dark or system), and the machine settings: default stack, UI port and the port pool.
+
+## How it stays local
+
+- It listens on `127.0.0.1` only.
+- Every API call needs a random token, made at start and kept in `~/.stackfork/ui/token` (mode 600). The browser gets it in the URL `sfk ui` opens.
+- A request whose `Host` or `Origin` isn't `127.0.0.1` or `localhost` on that port is refused, so another web page can't call it.
+- It runs only an allow-list of `sfk` commands, each with checked arguments: no `--reveal`, no `--force`, no `stacks add`.
+- Inside a Claude session `sfk ui` refuses to start, and the workspace rules deny reading the token.
+
+While it runs, it keeps `sfk ls --follow` and `sfk doctor --follow` running, so its pages, `sfk ls` and the band answer from fresh files. They stop with it.
+
+<Aside type="note" title="macOS: keep it running">
+`sfk ui agent install` adds a launchd agent that runs `sfk ui --no-open` at login. `sfk ui agent status` and `sfk ui agent uninstall` check and remove it.
+</Aside>
+
+## Related
+
+- [stackfork band](/stackfork/docs/band/): the same, above the Claude Code prompt.
+- [Modules](/stackfork/docs/concepts/modules/): what turns pages on.

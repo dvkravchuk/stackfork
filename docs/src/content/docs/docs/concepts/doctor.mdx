@@ -1,0 +1,106 @@
+---
+title: Doctor
+description: sfk doctor checks your tools, Aspire, the stack files and every external system with a real login, and never prints a secret.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+`sfk doctor` answers "is my machine ready, is my stack valid, and does every system it talks to answer?" in one command. It checks in parallel and prints one line per check, never a secret.
+
+## What you get
+
+- Missing or wrong tools found before a service fails to start.
+- A real login to each database and broker, not just a ping.
+- A VPN check, when your dev systems are behind one.
+- One place to look when "it worked yesterday".
+
+## Ask your agent
+
+- *"Run doctor."*
+- *"Is the dev quotes service reachable?"* `sfk doctor --ext dev-quotes`
+- *"Why can't api reach the database?"* The agent checks the system's row, and when the VPN is down, asks you to turn it on.
+
+## What it checks
+
+Three parts, in this order. `--only` picks some, joined by commas.
+
+| Part | Checks |
+| --- | --- |
+| `machine` | each tool with `--version`; `aspire doctor` (the HTTPS dev certificate, the DCP connection, more than one aspire CLI); the container runtime when a stack has a container; on Windows, port windows against the ranges Windows reserves |
+| `stack` | main's free-port range against the workspace pool, the stack files (`sfk check`), Stackfork.Hosting's version against the CLI's, the hooks of every workspace, the modules that are on |
+| `net` | the VPN, when `stack.jsonc` names one; then every external system |
+
+The tools: `git` and `aspire` always, `dotnet` for a C# AppHost or a `project` service, `npm`, `yarn` and `python3` (`python` on Windows) for services that use them, each `command` service's program, and the stack's `tools`.
+
+### External systems
+
+Every `ConnectionStrings` entry of `secrets.jsonc` and every http(s) environment of `externals.jsonc`, each on one line with its name and address:
+
+1. **TCP:** 15 seconds to resolve the name, 3 to connect.
+2. **A real login**, 20 seconds: SQL Server, Postgres, RabbitMQ, Service Bus (one read of the topic list), Redis (`AUTH` when there's a password, then `PING`).
+3. **A deployed service's `health` path**, an anonymous GET: 2xx is up, 401 or 403 is up with the path closed, anything else fails.
+
+Cosmos, Storage and Mongo get TCP only. Any other host in an http(s) URL in the stack files gets a TCP check.
+
+A local system that isn't running shows as `off`, not as a failure: a stack's local Redis runs only while the stack does. Name the ones that must be up in `doctor.required`:
+
+```jsonc title="stack.jsonc"
+"doctor": { "required": ["rabbitmq-local"] }
+```
+
+## Run it
+
+```sh
+sfk doctor                       # every registered stack
+sfk doctor --stack sample        # one
+sfk doctor --only machine        # tools and Aspire only
+sfk doctor --only stack,net
+sfk doctor --ext dev-quotes      # one external system, now
+sfk doctor --json                # rows as data
+```
+
+Each row is `ok`, `warn`, `skip`, `off` or `FAIL`. The exit code is 1 on any `FAIL`; a `warn` doesn't fail it. `--ext` checks just that system: no VPN, no other rows.
+
+A stack folder that isn't registered yet works too, for a new stack: `sfk doctor --only stack --stack ~/src/shop/Shop.Stack`.
+
+## The VPN
+
+Name it in `stack.jsonc` and doctor checks it first:
+
+```jsonc title="stack.jsonc"
+"vpn": "Office VPN"
+```
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+`scutil --nc status "Office VPN"`
+
+</TabItem>
+<TabItem label="Linux">
+
+`nmcli`. Without NetworkManager the row is `skip`.
+
+</TabItem>
+<TabItem label="Windows">
+
+`rasdial`, then `Get-VpnConnection`.
+
+</TabItem>
+</Tabs>
+
+When the VPN is down and other systems fail too, doctor ends with a hint to turn the VPN on and run it again. The agent stops there and asks you.
+
+## Cached answers for UIs
+
+`sfk doctor --follow` keeps `~/.stackfork/doctor.json` current: machine checks every hour, the stack every 15 minutes, the network every 2 minutes (30 seconds while a system fails), and right after a stack file or a network interface changes. `sfk doctor --cached` answers from that file, with when it was checked. The web UI runs the watcher for you. For a check right now, run plain `sfk doctor`.
+
+<Aside type="note">
+A connection string that doesn't parse is reported as such, never with the parser's message: that message can quote the password.
+</Aside>
+
+## Related
+
+- [Troubleshooting](/stackfork/docs/help/troubleshooting/): what to do about a failing row.
+- [Modules](/stackfork/docs/concepts/modules/): the module rows.
+- [Secrets](/stackfork/docs/concepts/secrets/): `sfk ext` for one system's address.

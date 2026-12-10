@@ -1,0 +1,154 @@
+---
+title: Targets and environments
+description: Point each dependency of each service at local, dev, stage or a target of its own, per workspace, and keep the choice across restarts.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A target is where one dependency of one service points. `api` can take `quotes` from the local `quotes` service or from the one on dev; `orders-api` can use a database on dev or on stage. You switch them one at a time, per workspace, and only the service that uses the dependency restarts.
+
+## What you get
+
+- One service local, the rest on dev, chosen per service.
+- A different choice in each workspace: `101-demo` can point `api` at dev while main keeps it local.
+- Choices that survive `sfk down` and `sfk up`, and can be made before the first start.
+- Deployed URLs and keys defined once in `externals.jsonc`, never in a repo.
+
+## Ask your agent
+
+- *"Point api at the quotes service on dev."*
+- *"Which targets does 101-demo use?"*
+- *"Put everything back to the defaults."*
+- *"Turn api's logging to verbose."* (a target of its own, below)
+
+## Where the targets come from
+
+A dependency is a `uses` entry of a service in `services.jsonc`. Its targets are:
+
+- `local`, when the dependency is a service of the stack and its project is in the checkout;
+- each environment of the entry with that name in `externals.jsonc` (`dev`, `stage`, any name);
+- each key of the entry's own `envByTarget`.
+
+The sample's `api` uses `quotes`. `quotes` is a service in `services.jsonc`, and `externals.jsonc` has a `dev` environment for it, so the targets are `local` and `dev`:
+
+```jsonc title="Sample.Stack/externals.jsonc"
+{
+  "quotes": {
+    "env": { "Quotes:Url": "{url}", "Quotes:ApiKey": "{apiKey}" },
+    "dev": { "url": "https://example.com/", "apiKey": "{secret:quotes-dev}", "health": "/" }
+  }
+}
+```
+
+```jsonc title="Sample.Stack/services.jsonc (api)"
+"uses": {
+  "quotes": { "default": "local" }
+}
+```
+
+- `env` in `externals.jsonc` is not an environment: it maps the consumer's settings to the target's variables. A consumer can override it with its own `env` in the `uses` entry.
+- Every other key is an environment. Its keys are variables, used as `{url}`, `{apiKey}` or any name you pick. `apiKey` must be a `{secret:<name>}`: the file is in git.
+- `health` is not a variable: it is the path `sfk doctor` checks on an http(s) `url`.
+- On `local`, `{url}` and `{apiKey}` come from the service's own `url` and `apiKey` (the `quotes` service sets `"url": "{self.http.url}/quote"`).
+
+`default` is the target the dependency starts on. It is required when there are two or more.
+
+### Targets of a service's own: `envByTarget`
+
+`envByTarget` alone makes a switch that belongs to one service. Each target sets its own variables:
+
+```jsonc title="Sample.Stack/services.jsonc (api)"
+"redis": {
+  "default": "local",
+  "envByTarget": {
+    "local":     { "Redis:ConnectionString": "localhost:{redis-local.tcp.port}" },
+    "container": { "Redis:ConnectionString": "localhost:{redis-container.tcp.port}" }
+  }
+},
+"log-level": {
+  "default": "quiet",
+  "envByTarget": {
+    "quiet":   { "Logging:LogLevel:Default": "Warning" },
+    "verbose": { "Logging:LogLevel:Default": "Debug" }
+  }
+}
+```
+
+Next to a real dependency, `envByTarget` adds targets to it. A common one is `repo`, which sets nothing, so the service runs on its repo's own config until someone fills in the dev and stage secrets:
+
+```jsonc
+"sql": { "default": "repo", "envByTarget": { "repo": {} } }
+```
+
+A name the dependency already has is an error.
+
+### Shared systems
+
+A database or a broker several services use is one entry in `externals.jsonc`, with its `env` and an environment per target. Each consumer then needs only `"sql": { "default": "dev" }`. Use `envByTarget` in the service instead when only one service uses it, or uses it under other variable names.
+
+```jsonc title="externals.jsonc"
+"sql": {
+  "env": { "ConnectionStrings:ShopDb": "{cs}" },
+  "dev":   { "cs": "{cs:shop-sql-dev}" },
+  "stage": { "cs": "{cs:shop-sql-stage}" }
+}
+```
+
+## Switch: `sfk targets`
+
+```sh
+sfk targets 101-demo                     # every dependency: current target, default, choices
+sfk targets 101-demo api.quotes=dev      # choose
+sfk targets 101-demo api.quotes=         # back to the default
+sfk targets main orders-api.catalog-api=dev
+```
+
+- The choice is kept in the workspace's `targets.json` (main's in `~/.stackfork/targets/<stack>.json`), and only where it differs from the default. Never in a repo.
+- It works before the first `sfk up`. On a running stack it also switches the resource, which restarts only that resource.
+- If the switch fails on a running stack, the choice is still saved and applies on the next `up`; the command exits 1 with the warning `switch-failed`.
+- Names take any case. An unknown service or dependency is `not-found`, an unknown target `usage`; nothing is saved then.
+
+In the dashboard and the [web UI](/stackfork/docs/web-ui/), each resource with two or more targets has a `switch-<dependency>` command. A switch made there is saved the same way. The agent can also run it directly:
+
+```sh
+sfk aspire resource api switch-quotes --value dev
+```
+
+<Aside type="tip">
+Switch before you start. A switch on a `NotStarted` resource only changes what its next start uses. Starting first and switching after means a restart, and a rebuild for a .NET project.
+</Aside>
+
+If a dependency you switched to `local` isn't running, start it too: it won't come up on its own.
+
+## Your own defaults: `personal.jsonc`
+
+To change a default for yourself only, without editing `services.jsonc`:
+
+```jsonc title="personal.jsonc"
+{
+  "Services": {
+    "api": { "uses": { "quotes": { "default": "dev" } } }
+  }
+}
+```
+
+It applies to main and every workspace. `sfk targets` overrides it per workspace.
+
+## When a target is missing
+
+- A target whose secret, connection string or config value is missing is left out of the choices. When it is the default, the service fails to start and names what is missing.
+- When the default is `local` but the service isn't in this checkout (a branch that predates it), the dependency starts as `local (unavailable)` and sets nothing. Nothing moves to another environment on its own.
+
+## Check where a value comes from
+
+```sh
+sfk check --explain api
+```
+
+It prints each variable of `api` and the chain it comes from, such as `Quotes:Url: uses.quotes → local (default) → {url} → ...`, as templates, never values.
+
+## Related
+
+- [Secrets](/stackfork/docs/concepts/secrets/): where `{secret:...}` and `{cs:...}` come from.
+- [Modules](/stackfork/docs/concepts/modules/): targets are the `targets` module.
+- [Configuration files](/stackfork/docs/reference/configuration/#uses-entries): every key of `uses` and `externals.jsonc`.

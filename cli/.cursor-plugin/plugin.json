@@ -1,0 +1,10 @@
+{
+  "name": "stackfork",
+  "displayName": "stackfork",
+  "description": "Skills that drive the sfk CLI: workspaces, services, targets, logs and doctor",
+  "author": { "name": "stackfork" },
+  "homepage": "https://dvkravchuk.github.io/stackfork/docs/agents/",
+  "repository": "https://github.com/dvkravchuk/stackfork",
+  "license": "MIT",
+  "keywords": ["aspire", "worktrees", "workspaces"]
+}

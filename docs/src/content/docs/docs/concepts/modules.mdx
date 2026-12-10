@@ -1,0 +1,56 @@
+---
+title: Modules
+description: Port isolation, targets, Playwright and Claude sessions are modules you turn on or off per machine. sfk modules shows each one's state and what it still needs.
+---
+
+The stack itself always works. Four parts on top of it are modules, on or off per machine: port isolation, targets, Playwright and Claude sessions. Each one has checks that say what it still needs.
+
+## What you get
+
+- Only the parts you use: no Claude session buttons if you don't use Claude, no target switches in a stack without environments.
+- A clear "needs setup" with the command that fixes it.
+
+## Ask your agent
+
+- *"Which modules are on?"* `sfk modules --json`
+
+Turning a module on or off is yours to do. The agent never does it: modules decide what the workspace hooks and rules trust, so `enable` and `disable` refuse inside an agent session.
+
+## The modules
+
+| Module | What it gives | Default | Checks |
+| --- | --- | --- | --- |
+| `stack` | the stack itself | always on | a stack is registered; the `stackfork` skill is linked |
+| `ports` | a port window per workspace | on | the pool (start, windows, size) |
+| `targets` | `uses` targets, `sfk targets`, `switch-*`, the Systems page | on when the stack has `externals.jsonc` or a service with `uses` | `externals.jsonc` exists |
+| `playwright` | a Chrome per workspace for an agent that drives a browser with `playwright-cli`, and a Chrome button in the band | off | `playwright-cli` is installed; its skill is linked |
+| `sessions` | `sfk sessions`, `sfk open --claude`, the Sessions page and the Claude buttons | on | Claude Desktop, else the `claude` CLI |
+
+`stack` can't be turned off. `ports` can't be turned off yet: workspaces on main's ports aren't built, so `disable ports` fails with `not-built`.
+
+## States
+
+- `ready`: on, and every check passes.
+- `needs-setup`: on, but a check fails. Each failing check has a fix command.
+- `off`: turned off, or off by default.
+- `unknown`: its default depends on a stack and none is registered.
+
+## Commands
+
+```sh
+sfk modules                       # every module, its state and checks
+sfk modules check playwright      # run one module's checks again
+sfk modules enable playwright     # runs the checks, then saves the switch
+sfk modules disable sessions
+```
+
+`enable` saves the switch even when setup is still needed, then tells you what's missing. The switch lives in the machine config as `modules.<name>`; without one, a module takes its default.
+
+A command of a module that is off fails with the error code `module-off`: `sfk targets` with `targets` off, `sfk sessions` with `sessions` off. With `targets` off, `sfk doctor` shows external systems as `off`, but `sfk ext` still works.
+
+In a workspace, the agent learns at session start which modules are on, and doesn't offer what is off.
+
+## Related
+
+- [Doctor](/stackfork/docs/concepts/doctor/): module rows in every run.
+- [Web UI](/stackfork/docs/web-ui/#settings): turn modules on and off from Settings.

@@ -1,0 +1,77 @@
+---
+title: Workspace rules for agents
+description: The guardrails sfk writes for Claude Code in every workspace - what the agent may edit, what it can't read or run, the branch rule, and the session-start note.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+With `"agent": "claude"` in the machine config, `sfk new` writes `.claude/settings.local.json` into each workspace. It keeps a Claude Code session inside its workspace: it edits only the worktrees, leaves your main checkouts and the stack alone, and can't read the secrets file whole.
+
+```json title="~/.stackfork/config.json"
+{ "agent": "claude" }
+```
+
+Other agents get the skills but not these rules: only Claude Code reads them. See [Agents](/stackfork/docs/agents/).
+
+## What the agent can do
+
+- Read and edit code under the workspace's `repos/`.
+- Read main's checkouts and the stack, to compare or look things up.
+- Edit the stack's six core files (`stack`, `services`, `externals`, `secrets`, `personal` and `secrets.example` `.jsonc`) when you ask. An edit there changes main and every workspace, so the skill tells it to ask first.
+- Run `sfk` for this workspace, including `sfk aspire`, which always targets this workspace's AppHost.
+
+## What it can't
+
+| Blocked | How |
+| --- | --- |
+| Editing main checkouts, the rest of the stack folder, `~/.stackfork`, the workspace's `.claude` folder, the stackfork package and the skill links in `~/.claude/skills` | Edit/Write deny rules |
+| Reading the stack's `secrets.jsonc` and the web UI's token | Read deny rules |
+| `stacks add`, `stacks rm`, `modules enable`, `modules disable`, `settings set`, `ui` | Bash deny rules, and the commands refuse with `human-only` |
+| Shell commands that name a main checkout, the stack, the whole root folder, `~/.stackfork`, the package or `.claude` settings | the `block-main-checkout` hook |
+| Dropping `CLAUDECODE` from the environment (`env -i`, `env -u`) | the same hook |
+| Aspire MCP tools that act on a running AppHost (`list_resources`, `list_console_logs`, `list_traces` and the like) | deny rules; they could pick another stack's AppHost. Its docs tools stay allowed |
+
+The shell hook matches paths in their usual forms: `~/...`, `$HOME/...`, absolute paths, `C:\Users\...`, Git Bash's `/c/Users/...`, case-insensitively, and the stack folder by its name followed by a slash (`Sample.Stack/`). `api` never matches `api.Internal`. It knows the registered stacks from the registry alone, so a broken stack file can't switch it off.
+
+<Aside type="caution">
+These are guardrails against mistakes, not a sandbox. Globs and `..` paths get through, and input the hook can't read is allowed. Keep your normal Claude Code permission settings.
+</Aside>
+
+## Branches first
+
+Worktrees start on a detached HEAD, and stackfork never creates a branch. The first Edit or Write in a detached worktree is blocked with a hint (`sfk hook require-branch`). The agent then creates a branch named the way your repo wants, and edits again:
+
+```sh
+git switch --no-track -c feature/142-quote-filter origin/main
+```
+
+- Without `--no-track`, the base would become the upstream, and an IDE's push would land on `main`. On a branch whose upstream has another name, the edit goes through with a warning and the fix, `git branch --unset-upstream`.
+- The block is off during a rebase, bisect, merge, cherry-pick or revert.
+- Changes made through the shell (sed, a generator, `git apply`) aren't blocked. The agent switches to a branch before committing.
+
+## The session-start note
+
+At the start of each session (`sfk hook session-start`) Claude gets a few lines: the workspace and its stack, where the code is and which main checkouts to leave alone, which repos are still detached, whether the stack runs (with its dashboard) or the `sfk up <id>` that starts it, and the modules that are on.
+
+`STACKFORK_WS=<id>` is set for the session, so `sfk url`, `sfk path`, `sfk aspire` and the hooks resolve this workspace even from a folder outside it.
+
+No `CLAUDE.md` is written into the workspace. Each repo's own `CLAUDE.md` loads when Claude opens a file there.
+
+## Keeping the rules current
+
+- `sfk up` rewrites the deny list whole each time, so anything added to the stack since is covered. Allow and ask rules stay; a deny you added by hand goes.
+- Hooks run the `node` on `PATH` that ran `new` or `up` (Homebrew's `/opt/homebrew/bin/node`, not the versioned folder it links to) and the package's `dist/cli.js`, never the npm shim. After you update Node or stackfork, or move either, `sfk up` points them at the current ones.
+- `sfk heal` does that for every workspace at once, without starting anything.
+
+<Aside type="tip">
+Create workspaces with the installed `sfk`, not `npx stackfork new`: npx's cache gets cleared, and the hooks would point into it. `new` warns when that happens.
+</Aside>
+
+## Change the stack from a workspace
+
+Other stack changes, such as a new tool script or a skill, are made in the stack's own repo in a separate session. Either way, a change reaches a running workspace on its next `sfk down` and `sfk up`.
+
+## Related
+
+- [Agents](/stackfork/docs/agents/): what each agent gets.
+- [Secrets](/stackfork/docs/concepts/secrets/#what-the-agent-cant-read): reading one value.

@@ -1,0 +1,60 @@
+---
+title: Environment variables
+description: The STACKFORK_* variables sfk reads, and the ones it sets for hooks, setup commands, open commands and the AppHost.
+---
+
+## Variables you set
+
+| Variable | Effect |
+| --- | --- |
+| `STACKFORK_HOME` | moves the stackfork folder (default `~/.stackfork`, `%LOCALAPPDATA%\stackfork` on Windows): config, registry, snapshots, chosen targets, backups, archives |
+| `STACKFORK_WS` | the workspace commands act on when no id is given; `main` picks main. Workspace sessions get it from their Claude settings |
+| `STACKFORK_STACK` | the stack `new`, `doctor`, `ext`, `check`, `gc` and main use when `--stack` is not given |
+| `CLAUDE_CONFIG_DIR` | where `sfk stacks add` links skills (`$CLAUDE_CONFIG_DIR/skills`), instead of `~/.claude/skills` |
+| `ASPIRE_CONTAINER_RUNTIME` | Aspire's own: `podman` picks Podman over Docker |
+
+A workspace session's settings also carry `STACKFORK_HOME` when the shell that ran `sfk new` had it, so a session started outside that shell (Claude Desktop) still finds the registry.
+
+`CLAUDECODE`, set by Claude Code, is how `sfk` tells a session from you: the human-only commands refuse while it is set. The workspace rules block commands that drop it.
+
+## Variables sfk sets
+
+### For `setup` commands, hook `rm` and `open.<name>`
+
+| Variable | Value |
+| --- | --- |
+| `STACKFORK_ID` | the workspace id |
+| `STACKFORK_STACK` | the stack's registered name |
+| `STACKFORK_ROOT` | the workspace folder |
+| `STACKFORK_PORT_START` | the start of its port window |
+| `STACKFORK_APPHOST_DIR` | the snapshot's AppHost folder, when it exists |
+| `STACKFORK_SECRETS` | the stack's `secrets.jsonc` |
+| `STACKFORK_PERSONAL` | the stack's `personal.jsonc` |
+| `STACKFORK_CODE_WORKSPACE` | `open.<name>` only: the workspace's `<id>.code-workspace`, or `repos/<Folder>` with `--<name> <Folder>` |
+
+### For hook `up`, in the AppHost
+
+The same, with these differences:
+
+| Variable | Value |
+| --- | --- |
+| `STACKFORK_ID` | empty in main |
+| `STACKFORK_ROOT` | in main, the folder of the main checkouts |
+| `STACKFORK_PORT_START` | empty in main |
+| `STACKFORK_APPHOST_DIR` | the running AppHost's folder |
+| `STACKFORK_STACK_DIR` | the stack folder, or the workspace's snapshot |
+
+### For the AppHost
+
+| Variable | Value |
+| --- | --- |
+| `STACKFORK_STACK` | passed by `sfk up`, so hooks know the stack's registered name |
+| `STACKFORK_TARGETS` | main's file of chosen targets (`~/.stackfork/targets/<stack>.json`); a workspace's is named in its `appsettings.Workspace.json` instead |
+| `STACKFORK_CHECK` | check mode: `AddStack()` validates the files, writes the result to this file (`-` for stdout) and exits |
+| `STACKFORK_EXPLAIN` | with check mode: the service whose variables to explain |
+
+`sfk check` sets the last two. See [Use your own AppHost](/stackfork/docs/guides/apphost/#check-mode).
+
+:::tip
+Start main with `sfk up main`, not `sfk aspire start`: only `up` passes `STACKFORK_TARGETS`, so targets chosen with `sfk targets main` apply.
+:::

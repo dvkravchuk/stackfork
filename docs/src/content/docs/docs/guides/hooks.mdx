@@ -1,0 +1,123 @@
+---
+title: Hooks and setup commands
+description: Run commands when a workspace is made, before a service first uses a target, and when the workspace is removed.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Two kinds of commands run for a workspace:
+
+- **`setup`**, per repo: runs once in the new worktree when `sfk new` makes it. For installs and generated files.
+- **Hooks**, per stack: an `up` that creates something a workspace needs on a shared system, and an `rm` that removes it when the workspace goes.
+
+## Setup commands
+
+```jsonc title="stack.jsonc"
+"repos": [
+  { "folder": "shop-web", "base": "main", "setup": ["npm ci"] },
+  { "folder": "api", "base": "main", "copy": ["appsettings.Local.json"], "setup": ["dotnet tool restore"] }
+]
+```
+
+`setup` runs in the worktree, after the repo's `copy` entries, in order. A failing command prints its output and `<Folder> setup failed`; `new` goes on. Ctrl+C during setup rolls the whole `new` back.
+
+When installs are slow, copy the main checkout's `node_modules` instead (`"copy": ["node_modules"]`). The copy is copy-on-write on macOS (APFS) and on Linux file systems that support reflinks.
+
+## Hooks
+
+A hook pairs a command that makes something with the one that cleans it up:
+
+```jsonc title="stack.jsonc"
+"hooks": [
+  { "when": "rabbitmq=local",
+    "up": "[ -z \"{workspace}\" ] || rabbitmqctl add_vhost \"{workspace}\"",
+    "rm": "rabbitmqctl delete_vhost \"{workspace}\"" }
+]
+```
+
+### `when`
+
+`<dependency>=<target>`: a `uses` entry and one of its targets. `up` runs before the first resource starts whose current target for that dependency is that one. So a thing the callee needs hangs on its callers' `uses`: `"when": "quotes=local"` runs before a service that uses `quotes` on `local` starts.
+
+Each `when` must be unique in the stack. `sfk check` doesn't match `when` against the `uses` entries, so a typo never runs: check it by hand, or with `sfk up <id> --dry-run`, which lists each hook with the services that trigger it.
+
+### `up`
+
+- Runs in the AppHost, in main too, where `{workspace}` is empty. Guard it with `[ -z "{workspace}" ] ||` when main needs nothing.
+- Once per AppHost run per hook. Resources starting together share one run; a failed run is tried again on a later, separate start.
+- The resource waits for it, up to 120 seconds. A failure is a warning in the resource's console log, and the resource starts anyway.
+- In a workspace, the hook's `when` is written to the snapshot's `hooks.done` just before `up` runs, failed or not, because the resource may still make what `rm` cleans up.
+
+### `rm`
+
+Runs only for hooks listed in `hooks.done`, so a workspace that never used the target never cleans it up.
+
+- `sfk rm` runs them after it stops the stack and removes the worktrees, before it deletes the snapshot.
+- `sfk gc` runs them for each registry entry it drops whose folder is gone. While that stack runs, or when `aspire ps` fails, it keeps the entry and tries on a later `gc`.
+
+A failing `rm` prints its output and `warning: rm hook failed (exit <n>): <command>`; the removal goes on.
+
+## How commands run
+
+Every command runs as `sh -c <command>`, with a 120-second limit. On Windows `sh` is Git for Windows' own, found from the `git` on `PATH`; without it the commands are skipped with a warning. Write sh syntax, and name tools from `PATH`, not by absolute path.
+
+| Command | Runs in |
+| --- | --- |
+| `setup` | the worktree |
+| hook `up` | the stack folder (a workspace's snapshot) |
+| hook `rm` | the snapshot, `~/.stackfork/run/<id>/`, with the stack's files and its `tools/` folder |
+
+<Aside type="tip">
+Put longer scripts in the stack's `tools/` folder and call them, for example `dotnet run --file tools/queue.cs -- up {cfg:Personal:Prefix}{-ws}`.
+</Aside>
+
+A tool installed by Homebrew in `/opt/homebrew/sbin` (`rabbitmqctl`) is often not on the AppHost's `PATH`: add it in the hook, `PATH="/opt/homebrew/sbin:$PATH" rabbitmqctl ...`. Tools a hook needs go in the stack's `tools` list, so `sfk doctor` checks them.
+
+### Tokens
+
+| Token | Becomes |
+| --- | --- |
+| `{workspace}` | the workspace id; empty in main |
+| `{-workspace}` | `-<id>`; empty in main |
+| `{-ws}` | `-ws-<id>` with every `-` turned into `_`; empty in main |
+| `{cfg:<Path:To:Key>}` | that value from `secrets.jsonc` or `personal.jsonc` |
+
+When a `{cfg:}` value is missing, the command is skipped with `warning: <what> skipped (no <key> in <file>): <command>`. The console log shows `up` with `{cfg:}` unexpanded, so no value reaches it.
+
+### Variables
+
+| Variable | Value |
+| --- | --- |
+| `STACKFORK_ID` | the workspace id; empty in main |
+| `STACKFORK_STACK` | the stack's registered name |
+| `STACKFORK_ROOT` | the workspace folder (in main's hooks, the folder of the main checkouts) |
+| `STACKFORK_PORT_START` | the start of the port window; empty in main |
+| `STACKFORK_APPHOST_DIR` | the AppHost folder |
+| `STACKFORK_STACK_DIR` | the stack folder or the snapshot; hook `up` only |
+| `STACKFORK_SECRETS` | the stack's `secrets.jsonc` |
+| `STACKFORK_PERSONAL` | the stack's `personal.jsonc` |
+
+## Example: a folder per workspace
+
+The sample makes a folder for `quotes` whenever it runs locally, and removes it with the workspace:
+
+```jsonc title="Sample.Stack/stack.jsonc"
+{ "when": "quotes=local",
+  "up": "ns='{workspace}'; t=${TMPDIR:-/tmp}; [ \"${OS:-}\" = Windows_NT ] && t=${TMP:-$t}; d=\"$t/sample-stack/${ns:-main}\"; mkdir -p \"$d\"; [ -f \"$d/quote.txt\" ] || echo 'Simple is better than complex.' > \"$d/quote.txt\"",
+  "rm": "t=${TMPDIR:-/tmp}; [ \"${OS:-}\" = Windows_NT ] && t=${TMP:-$t}; rm -rf \"$t/sample-stack/{workspace}\"" }
+```
+
+## Example: a topic prefix
+
+```jsonc title="stack.jsonc"
+{ "when": "queue=personal",
+  "up": "dotnet run --file tools/queue.cs -- up {cfg:Personal:Prefix}{-ws}",
+  "rm": "dotnet run --file tools/queue.cs -- down \"{cfg:Personal:Prefix}{-ws}\"" }
+```
+
+`Personal:Prefix` comes from your `personal.jsonc`, so each developer gets their own topics, and each workspace a suffix of its own.
+
+## Related
+
+- [Ports and resources](/stackfork/docs/concepts/ports/#names-on-shared-systems): the tokens on the service side.
+- [Workspaces](/stackfork/docs/concepts/workspaces/): when `new`, `rm` and `gc` run.

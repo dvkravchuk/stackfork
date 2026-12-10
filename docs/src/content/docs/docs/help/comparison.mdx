@@ -1,0 +1,67 @@
+---
+title: Comparison
+description: stackfork next to plain Aspire, Docker Compose, devcontainers, Tilt and Skaffold, and git worktree scripts. What each does well and where stackfork fits.
+---
+
+stackfork sits on top of Aspire and next to the tools you may already use. It isn't better at everything: it solves one problem, running a multi-repo system locally, once per task, with an agent at the controls.
+
+## At a glance
+
+| | stackfork | Plain Aspire | Docker Compose | Devcontainers | Tilt, Skaffold | Worktree scripts |
+| --- | --- | --- | --- | --- | --- | --- |
+| Runs services as | processes or containers | processes or containers | containers | one container (or a compose) | containers on Kubernetes | whatever you script |
+| Defined in | JSONC files | C# or TypeScript code | YAML | JSON and Dockerfiles | config plus manifests | shell |
+| Several repos | yes, one stack over many | yes, by paths you code | yes, by build contexts | usually one | yes | yes |
+| Copy per task | yes: worktrees, snapshot, ports | no | by project name, ports by hand | one per container | per namespace | worktrees only |
+| Port isolation | automatic window per task | no | by hand | in the container | in the cluster | by hand |
+| Local or dev per dependency | yes, switched live | by code you write | by editing env | by editing env | by profiles | no |
+| Secrets | one gitignored file, never in a repo | user secrets, parameters | `.env` files | env and mounts | Kubernetes secrets | your own |
+| Logs and traces | Aspire dashboard plus `sfk` for agents | Aspire dashboard | `docker logs` | in the container | per tool | none |
+| Agent controls | skill, guardrails, `--json` | Aspire MCP for one AppHost | none of its own | none of its own | none of its own | none |
+| Needs | .NET SDK, Aspire CLI, Node | .NET SDK, Aspire CLI | Docker | Docker and an editor | Docker and a cluster | git |
+
+## Plain Aspire
+
+Aspire runs a distributed app locally with a dashboard, logs and traces. stackfork uses it for all of that.
+
+What stackfork adds: you describe services in files instead of AppHost code, every workspace gets its own copy of the AppHost on its own ports over its own worktrees, dependencies switch between local and deployed environments, and the agent gets commands and guardrails that never pick the wrong AppHost.
+
+Choose plain Aspire when one repo holds the whole app, you run one copy at a time, and you like writing the AppHost in code. You can also keep your AppHost and add `AddStack()` to it: see [Use your own AppHost](/stackfork/docs/guides/apphost/).
+
+## Docker Compose
+
+Compose runs a set of containers from one YAML file, and runs the same everywhere Docker does.
+
+stackfork runs services as plain processes by default, so you debug and hot-reload them as you do from the IDE, and needs no Docker unless a service is a container. Each task gets its own ports and worktrees without hand-editing a file.
+
+Choose Compose when everything already runs as a container, or when you need the exact images you ship. Many teams keep Compose for databases and brokers and point stackfork's `local` targets at them.
+
+## Devcontainers
+
+A devcontainer gives one repo a reproducible toolchain inside a container, often in the cloud.
+
+stackfork works on your machine with your toolchains, across many repos, and isolates tasks by worktree and port rather than by container.
+
+Choose a devcontainer for a reproducible environment per repo, or when a machine can't have the tools installed. The two don't conflict.
+
+## Tilt and Skaffold
+
+These build and deploy to a Kubernetes cluster as you edit, close to how production runs.
+
+stackfork needs no cluster. It runs each service the way you run it from the IDE, and points the rest at your shared dev or stage environments.
+
+Choose them when production is Kubernetes and the local loop must match it: manifests, sidecars, service mesh.
+
+## Git worktree scripts
+
+A script that adds a worktree per repo gets you isolated checkouts.
+
+stackfork does that and the rest: ports per task, a running stack per worktree set, targets, secrets kept out of the worktrees, safe removal that refuses unpushed work, and clean-up of what each task made on shared systems.
+
+Choose a script when you only need checkouts, not running services.
+
+## When stackfork is not the right tool
+
+- One repo, one service: run it from your IDE.
+- Production parity matters more than speed: use containers or a cluster.
+- Your team can't install the .NET SDK and the Aspire CLI.
