@@ -1,0 +1,7 @@
+{
+  "services": {
+    "api": { "project": "api/api.csproj", "ports": { "http": 5101 }, "sharedPorts": true, "health": "/health" },
+    "web": { "project": "web/web.csproj", "ports": { "http": 5100 }, "workspacePorts": { "http": 0 }, "home": "/new", "otel": true },
+    "admin": { "project": "api/admin.csproj", "ports": { "http": 5180, "https": 5443 }, "workspacePorts": { "http": 2, "https": 1 }, "home": "/admin" }
+  }
+}

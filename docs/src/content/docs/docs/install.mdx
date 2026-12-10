@@ -1,0 +1,113 @@
+---
+title: Install
+description: Install the stackfork CLI, then fork the sample stack in a few minutes.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Install the stackfork CLI, then fork the sample stack in a few minutes.
+
+## Requirements
+
+- Node 22.13 or later: the CLI is a plain Node package
+- .NET 11 SDK and Aspire CLI 17, for your stack
+- git
+- macOS or Windows. Linux works too.
+
+:::note[Windows]
+Hooks and setup commands run in Git for Windows' `sh`, so install Git for Windows.
+:::
+
+## Install the CLI
+
+<Tabs syncKey="pkg">
+<TabItem label="npm">
+
+```sh
+npm i -g stackfork
+```
+
+</TabItem>
+<TabItem label="pnpm">
+
+```sh
+pnpm add -g stackfork
+```
+
+</TabItem>
+<TabItem label="yarn">
+
+```sh
+yarn global add stackfork
+```
+
+</TabItem>
+<TabItem label="bun">
+
+```sh
+bun add -g stackfork
+```
+
+</TabItem>
+</Tabs>
+
+```sh
+sfk --help
+```
+
+The package gives you two names, `stackfork` and `sfk`. It is plain JavaScript with no native parts and no postinstall step, so it is the same on every OS.
+
+To update, run `npm update -g stackfork`.
+
+:::note
+Everything in these docs uses `sfk`.
+:::
+
+## Try the sample stack
+
+Clone the repo and run `samples/setup.sh ~/demo`. On Windows, run it from Git Bash.
+
+```sh
+git clone https://github.com/dvkravchuk/stackfork.git
+stackfork/samples/setup.sh ~/demo
+sfk stacks add ~/demo/Sample.Stack --name sample
+sfk doctor
+```
+
+`setup.sh` copies three small repos, `api`, `quotes` and `web`, into `~/demo` as git repos with a local origin, next to `Sample.Stack` and a local NuGet feed.
+
+You run `sfk stacks add` and `sfk stacks rm` yourself: inside a Claude session they refuse, since they decide which stack the workspace rules trust. `sfk stacks add` writes the stack into the machine config and links skills for Claude into `~/.claude/skills`: the generic `stackfork` skill that comes with the package, and the folders in the stack's `skills[]`. On Windows the link is a junction, or a copy where neither works; run `stacks add` again after an update to refresh a copy.
+
+Next, [look at what a stack is made of](/stackfork/docs/configure/), or skip to [Run it](/stackfork/docs/run/).
+
+## The machine config
+
+`sfk stacks add` creates it; the rest you add by hand. It lives in `~/.stackfork/config.json`, on Windows `%LOCALAPPDATA%\stackfork\config.json`; `STACKFORK_HOME` moves the folder.
+
+| Key | What it does | Default |
+| --- | --- | --- |
+| `stacks` | Name → stack folder. Written by `sfk stacks add` and `sfk stacks rm`. | `{}` |
+| `default` | The stack `new`, `doctor` and main use when nothing else picks one. | the first added |
+| `ports` | The pool of workspace port windows: `start`, `windowSize`, `maxWindows`. One pool for all stacks. | `23000`, `100`, `70` |
+| `open.<name>` | A shell command `sfk open --<name>` runs in the workspace folder. | none |
+| `agent` | `"claude"`: guardrails for Claude in every new workspace (below). | none |
+
+## Turn on the agent guardrails
+
+Add `"agent": "claude"` to the machine config.
+
+```json title="~/.stackfork/config.json" {6}
+{
+  "stacks": { "sample": "~/demo/Sample.Stack" },
+  "default": "sample",
+  "ports": { "start": 23000, "windowSize": 100, "maxWindows": 70 },
+  "open": { "code": "code \"$STACKFORK_CODE_WORKSPACE\"" },
+  "agent": "claude"
+}
+```
+
+With this set, every workspace gets `.claude/settings.local.json`. Edits to your main checkouts and to the stack are blocked, a hook asks for a branch before the first edit, and a SessionStart hook tells Claude where the code is, which repos have no branch yet and whether the stack runs.
+
+:::tip
+Repo `CLAUDE.md` files keep working. Claude loads them when it opens a file in that repo.
+:::

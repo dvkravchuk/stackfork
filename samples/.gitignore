@@ -1,0 +1,5 @@
+.aspire/
+node_modules/
+dist/
+secrets.jsonc
+personal.jsonc

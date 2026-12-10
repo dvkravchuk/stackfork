@@ -1,0 +1,290 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const install = `${base}/docs/install/`;
+const repo = 'https://github.com/dvkravchuk/stackfork';
+---
+
+<div class="sf-landing not-content">
+	<section class="hero" aria-labelledby="hero-title">
+		<div class="hero-text">
+			<p class="eyebrow">Open source · for .NET Aspire · macOS and Windows</p>
+			<h1 id="hero-title">Fork your stack<br />for every task.</h1>
+			<p class="lead">
+				stackfork gives each task its own git worktrees of all your repos and its own copy of your Aspire
+				stack on its own ports, so features, reviews and AI agents run side by side without touching your
+				main checkout.
+			</p>
+			<div class="actions">
+				<a class="btn primary" href={install}>Get started</a>
+				<a class="btn ghost" href={repo}>GitHub</a>
+			</div>
+			<div class="snippet"><pre><span class="prompt">$</span> npm i -g stackfork</pre></div>
+		</div>
+		<div class="terminal">
+			<div class="bar" aria-hidden="true">
+				<span></span><span></span><span></span>
+				<em>terminal · ~/demo</em>
+			</div>
+			<pre><span class="prompt">$</span> sfk new 101-demo
+101-demo: ports 23000-23099
+api, quotes, web: worktrees at origin/main
+created ~/demo/.workspaces/101-demo
+
+<span class="prompt">$</span> sfk up 101-demo
+web        http://localhost:23000/
+dashboard  sfk open 101-demo --dashboard
+
+<span class="prompt">$</span> sfk ls
+main       running   usual ports
+101-demo   running   ports 23000-23099</pre>
+		</div>
+	</section>
+
+	<section class="band" aria-label="What stackfork does">
+		<div class="cards">
+			<div class="card">
+				<span class="tag">sfk new</span>
+				<h2>Worktrees per task</h2>
+				<p>Every repo checked out in one folder per task, detached at its base branch. You name the branch; stackfork never creates one.</p>
+			</div>
+			<div class="card">
+				<span class="tag">ports · hooks</span>
+				<h2>Its own ports and namespaces</h2>
+				<p>A 100-port window per workspace. Redis, a broker vhost and a bus topic prefix per stack, set up and removed by up and rm hooks.</p>
+			</div>
+			<div class="card">
+				<span class="tag">agent: claude</span>
+				<h2>Safe for agents</h2>
+				<p>Claude gets guardrails and a SessionStart briefing in every workspace. Your main checkouts stay untouched.</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="cta" aria-labelledby="start-title">
+		<h2 id="start-title">Five minutes with the sample stack.</h2>
+		<a class="btn primary" href={install}>Read the install guide</a>
+	</section>
+
+	<footer class="foot">
+		<p>stackfork · <a href={`${repo}/blob/main/LICENSE`}>MIT</a></p>
+	</footer>
+</div>
+
+<style is:global>
+	html:has(.sf-landing) {
+		overflow-x: clip;
+	}
+	/* The hero carries the page's h1; Starlight's own title panel would repeat it. */
+	html:has(.sf-landing) .content-panel:has(h1#_top) {
+		display: none;
+	}
+</style>
+
+<style>
+	.sf-landing {
+		--bg: var(--sl-color-black);
+		--panel: var(--sl-color-gray-6);
+		--line: var(--sl-color-gray-5);
+		--text: var(--sl-color-white);
+		--text-2: var(--sl-color-gray-2);
+		--muted: var(--sl-color-gray-3);
+		--accent: var(--sl-color-accent);
+		color: var(--text);
+	}
+	h1,
+	h2,
+	p {
+		margin: 0;
+	}
+	pre {
+		margin: 0;
+		font-family: var(--sl-font-mono);
+		font-size: 13.5px;
+		line-height: 1.7;
+		white-space: pre;
+		overflow-x: auto;
+	}
+	.prompt {
+		color: #9aa3ae;
+	}
+
+	.hero {
+		margin: 0 auto;
+		padding: 24px 0 72px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 56px;
+		align-items: center;
+	}
+	.hero-text {
+		flex: 1 1 460px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 24px;
+	}
+	.eyebrow {
+		font-family: var(--sl-font-mono);
+		font-size: 14px;
+		color: var(--muted);
+		letter-spacing: 0.04em;
+	}
+	h1 {
+		font-size: clamp(40px, 6vw, 56px);
+		line-height: 1.05;
+		font-weight: 700;
+		letter-spacing: -0.02em;
+		color: var(--text);
+	}
+	.lead {
+		font-size: 19px;
+		line-height: 1.55;
+		color: var(--text-2);
+		max-width: 34em;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+	}
+	.btn {
+		text-decoration: none;
+		padding: 14px 22px;
+		border-radius: 8px;
+		font-weight: 600;
+		font-size: 16px;
+	}
+	.btn.primary {
+		color: var(--bg);
+		background: var(--accent);
+	}
+	.btn.primary:hover {
+		background: var(--sl-color-accent-high);
+	}
+	.btn.ghost {
+		color: var(--text);
+		border: 1px solid var(--line);
+		font-weight: 500;
+		padding: 13px 22px;
+	}
+	.btn.ghost:hover {
+		border-color: var(--accent);
+	}
+
+	.snippet,
+	.terminal {
+		background: #141920;
+		border: 1px solid #222a34;
+		color: #d7dce2;
+		max-width: 100%;
+	}
+	.snippet {
+		border-radius: 10px;
+		overflow-x: auto;
+	}
+	.snippet pre {
+		padding: 12px 16px;
+	}
+	.terminal {
+		flex: 1 1 480px;
+		min-width: 0;
+		border-radius: 12px;
+		overflow: hidden;
+	}
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		height: 36px;
+		padding: 0 16px;
+		border-bottom: 1px solid #222a34;
+	}
+	.bar span {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: #2b3440;
+	}
+	.bar em {
+		margin-left: 8px;
+		font-style: normal;
+		font-family: var(--sl-font-mono);
+		font-size: 12px;
+		color: #9aa3ae;
+	}
+	.terminal pre {
+		padding: 20px;
+	}
+
+	.band {
+		margin-inline: calc(50% - 50vw);
+		border-top: 1px solid var(--line);
+		border-bottom: 1px solid var(--line);
+		background: color-mix(in srgb, var(--panel) 55%, var(--bg));
+	}
+	.cards {
+		box-sizing: content-box;
+		max-width: var(--sl-content-width);
+		margin: 0 auto;
+		padding: 72px var(--sl-content-pad-x);
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+		gap: 20px;
+	}
+	.card {
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		padding: 24px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		background: var(--bg);
+	}
+	.tag {
+		font-family: var(--sl-font-mono);
+		font-size: 13px;
+		color: var(--accent);
+	}
+	.card h2 {
+		font-size: 19px;
+		color: var(--text);
+	}
+	.card p {
+		color: var(--text-2);
+		line-height: 1.55;
+	}
+
+	.cta {
+		margin: 0 auto;
+		padding: 72px 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 24px;
+	}
+	.cta h2 {
+		font-size: clamp(28px, 4vw, 34px);
+		line-height: 1.15;
+		letter-spacing: -0.01em;
+		color: var(--text);
+	}
+
+	.foot {
+		margin-inline: calc(50% - 50vw);
+		border-top: 1px solid var(--line);
+		padding: 24px var(--sl-content-pad-x);
+		font-size: 14px;
+		color: var(--muted);
+	}
+	.foot p {
+		max-width: var(--sl-content-width);
+		margin: 0 auto;
+	}
+	.foot a {
+		color: var(--muted);
+	}
+	.foot a:hover {
+		color: var(--accent);
+	}
+</style>

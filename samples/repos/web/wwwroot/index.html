@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sample.Stack</title>
+</head>
+<body>
+  <h1>Sample.Stack</h1>
+  <pre id="out">loading…</pre>
+  <script>
+    (async () => {
+      const out = document.getElementById('out');
+      try {
+        const { apiUrl } = await (await fetch('/config.json')).json();
+        out.textContent = JSON.stringify(await (await fetch(apiUrl)).json(), null, 2);
+      } catch (e) {
+        out.textContent = String(e);
+      }
+    })();
+  </script>
+</body>
+</html>

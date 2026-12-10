@@ -1,0 +1,43 @@
+{
+  "resources": [
+    {
+      "name": "quotes-dev-apikey",
+      "displayName": "quotes-dev-apikey",
+      "resourceType": "Parameter",
+      "state": "Running",
+      "healthStatus": "Healthy",
+      "urls": [],
+      "properties": {}
+    },
+    {
+      "name": "api-kx7fq2mb",
+      "displayName": "api",
+      "resourceType": "Project",
+      "state": "Running",
+      "healthStatus": "Healthy",
+      "urls": [
+        { "name": "http", "url": "http://localhost:5101" },
+        { "name": "https", "url": "https://localhost:7101/swagger" }
+      ],
+      "properties": { "target.quotes": "dev", "target.log-level": "quiet" }
+    },
+    {
+      "name": "redis-local-p3wd9hzc",
+      "displayName": "redis-local",
+      "resourceType": "Executable",
+      "state": "Running",
+      "healthStatus": null,
+      "urls": [{ "name": "tcp", "url": "tcp://localhost:6379" }],
+      "properties": {}
+    },
+    {
+      "name": "web-r4ts8nyq",
+      "displayName": "web",
+      "resourceType": "Project",
+      "state": "Running",
+      "healthStatus": "Unhealthy",
+      "urls": [{ "name": "http", "url": "http://localhost:4000/new" }],
+      "properties": { "target.api": "local" }
+    }
+  ]
+}

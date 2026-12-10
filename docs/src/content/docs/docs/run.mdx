@@ -1,0 +1,128 @@
+---
+title: Run it
+description: Run the stack over your main checkouts, then fork it for a task.
+---
+
+import { FileTree } from '@astrojs/starlight/components';
+
+Run the stack over your main checkouts, then fork it for a task.
+
+## Start main
+
+```sh
+sfk aspire start
+sfk ls
+sfk url main
+```
+
+`sfk aspire` runs `aspire` against the current stack: main here, a workspace inside its folder. Main runs on the stack's usual ports. `sfk ls` shows the dashboard link, with its login token, and the app links. With several stacks, `--stack <name>` or `STACKFORK_STACK` picks one.
+
+## Fork a workspace
+
+A workspace is a fork of the stack for one task: worktrees of every repo, plus its own copy of the stack in its own window of 100 ports.
+
+```sh
+$ sfk new 101-demo
+101-demo: ports 23000-23099
+api, quotes, web: worktrees at origin/main
+created ~/demo/.workspaces/101-demo
+
+$ sfk up 101-demo
+$ sfk ls 101-demo
+RESOURCE     STATE       HEALTH     REPO    CHECK    URLS / TARGETS
+api          Running     Healthy    api     /health  http://localhost:23011/  quotes=local log-level=quiet
+quotes       NotStarted             quotes  /health
+redis-local  Running                        none     tcp://localhost:23012
+web          Running     Healthy    web     /        http://localhost:23000/
+```
+
+`sfk ls --git` adds a line per repo: its branch, changed files, unpushed commits and how far it is ahead of or behind its base, as of the last fetch. `sfk ls <id> --diff api` lists the files the repo changed since it left its base, commits and uncommitted work together; `--json` adds the patch.
+
+`sfk targets <id> api.quotes=dev` picks the target a dependency starts on, before the first `sfk up` too, and keeps it across starts; a switch in the dashboard is kept the same way. `sfk targets <id>` lists each dependency with its targets and default, and `api.quotes=` goes back to the default. The choice lives in the workspace folder (main's in `~/.stackfork/targets/`), never in a repo.
+
+`sfk ls <id>` lists the resources: state, health, the repo each one runs from, its health check path (`none` when it has none), URLs and switch targets, and `otel` or `shared-ports` when the catalog says so. With `--json` each switch also says its default, the target chosen with `sfk targets`, and whether it is switched away from the default or unavailable; each resource also has `healthReason` (why its health checks fail), `startedAt` and `usedBy` (the services whose `uses` point at it).
+
+Everything for the task lives in one folder:
+
+<FileTree>
+
+- .workspaces/101-demo/
+  - repos/
+    - api/
+    - quotes/
+    - web/
+  - workspace.json
+  - 101-demo.code-workspace
+  - .claude/
+    - settings.local.json
+
+</FileTree>
+
+:::note
+Worktrees start on a detached HEAD. Create your branch before the first commit, for example `git switch -c feature/101-demo`. stackfork never creates branches.
+:::
+
+## Work in it
+
+```sh
+sfk open 101-demo
+# the open.<name> commands in config.json (VS Code, say), the Claude session, the dashboard
+sfk open 101-demo --code api
+# open.code on one repo's worktree instead of the whole workspace
+sfk open 101-demo --app
+# the apps: services with "home" in services.jsonc
+sfk open 101-demo --logs api
+# the dashboard's console logs of one service
+sfk sessions 101-demo
+# the Claude sessions in the workspace, newest first, and which wait for permission; sfk open --session <id> opens one
+
+sfk aspire resource api restart
+sfk url 101-demo
+sfk url api
+```
+
+`sfk url <id>` prints the app links, running or not. `sfk url <resource>` asks the running stack. `sfk open` never prints a URL: the dashboard's carries a login token.
+
+Inside the workspace folder every `sfk` command targets the workspace's own stack. `sfk path <Folder>` prints a repo's folder.
+
+## Clean up
+
+```sh
+sfk down 101-demo
+sfk rm 101-demo
+```
+
+`rm` runs each hook's `rm` if its `up` ran, then removes the worktrees and the folder. Branches stay.
+
+:::caution
+`sfk rm` refuses to delete uncommitted or unpushed work and says what it found. `--force` skips that check.
+
+`sfk up`, `sfk down` and `sfk rm` take `--dry-run`: they list what they would do (the snapshot, the ports, the start or stop, the hooks and the services they run for (at start only for `autoStart` ones), each worktree and folder `rm` removes, and what blocks `rm`) and a plan hash, and change nothing. `--expect <plan>` then runs the command only if the plan is still the same.
+:::
+
+## Scripts and the hub
+
+Every command but `aspire` and `hook` takes `--json`. The output is NDJSON: each line has a `schema` field, and the last line is a `result` or an `error` with a `code`. Long commands (`new`, `up`, `down`, `rm`, `gc`) print `progress`, `log` and `warning` lines before it.
+
+```sh
+$ sfk up 101-demo --json
+{"schema":1,"type":"progress","step":"mirror","status":"start","snapshot":"..."}
+{"schema":1,"type":"log","source":"aspire","stream":"stdout","line":"AppHost started successfully."}
+{"schema":1,"type":"result","command":"up","data":{"id":"101-demo","started":true,"dashboardUrl":"https://localhost:17201/login?t=...","apps":[{"service":"web","url":"http://localhost:23000/"}]}}
+```
+
+Exit codes are part of the contract:
+
+| Code | Meaning     |
+| ---- | ----------- |
+| `0`  | ok          |
+| `1`  | failed      |
+| `2`  | usage error |
+| `130` | Ctrl+C    |
+
+Error codes are short words such as `not-found`, `invalid-id`, `no-stack`, `dirty` and `not-running`; scripts check the code, never the message. [REFERENCE.md](https://github.com/dvkravchuk/stackfork/blob/main/REFERENCE.md) lists every command's `data`, the codes and the event types.
+
+```sh
+sfk ls --json | tail -n 1 | jq '.data[] | {id, state, apps}'
+sfk ls 101-demo --json | tail -n 1 | jq '.data.resources[] | select(.otel) | .name'
+```

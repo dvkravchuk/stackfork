@@ -1,0 +1,31 @@
+{
+  "ledger": {
+    "dev": { "url": "http://127.0.0.1:{HTTP_PORT}/ledger/", "apiKey": "{secret:ledger-dev}", "health": "/health" },
+    "stage": { "url": "http://127.0.0.1:{HTTP_PORT}/ledger/", "apiKey": "{secret:ledger-stage}" }
+  },
+  "settings-api": {
+    "stage": { "url": "http://127.0.0.1:{HTTP_PORT}/v2/", "apiKey": "{secret:settings-stage}" },
+    "dev": { "url": "http://127.0.0.1:{HTTP_PORT}", "apiKey": "{secret:settings-api-dev}" }
+  },
+  "fn": { "dev": { "url": "http://127.0.0.1:{HTTP_PORT}/api?code={secret:fn-code}", "health": "/health?code={secret:fn-code}" } },
+  "quotes": {
+    "env": { "Quotes:Url": "{url}" },
+    "local": { "url": "http://192.0.2.32:8081/" },
+    "dev": { "url": "http://127.0.0.1:{HTTP_PORT}/", "apiKey": "{secret:quotes-dev}", "health": "/health" }
+  },
+  "broker": {
+    "env": { "Broker:Url": "{url}", "Broker:User": "{user}", "Broker:Admin": "{admin}" },
+    "local": { "url": "rabbitmq://localhost/{workspace}", "user": "{cs:rabbitmq-local:user}", "admin": "http://192.0.2.33:15672/" },
+    "dev": { "url": "amqp://192.0.2.34:5672/", "user": "{secret:broker-dev}", "admin": "http://192.0.2.33:15672/" }
+  },
+  "rates-api": { "dev": { "url": "http://127.0.0.1:{HTTP_PORT}/base/", "apiKey": "{secret:rates-api-dev}" } },
+  "mailer": { "stage": { "url": "http://127.0.0.1:{HTTP_PORT}", "apiKey": "{secret:mailer-stage}" } },
+  "nokey-api": { "dev": { "url": "http://127.0.0.1:{HTTP_PORT}" } },
+  "down-api": { "dev": { "url": "http://127.0.0.1:{HTTP_PORT}", "health": "/down" } },
+  "missing-api": { "dev": { "url": "http://127.0.0.1:{HTTP_PORT}", "health": "/missing" } },
+  "closed-api": { "dev": { "url": "http://127.0.0.1:{HTTP_PORT}", "health": "/needsauth" } },
+  "gone-api": { "dev": { "url": "http://192.0.2.22:8080/", "health": "/health" } },
+  "odd-api": {
+    "dev": { "url": "http://127.0.0.1:{HTTP_PORT}/{cs:sql-dev}/" }
+  }
+}

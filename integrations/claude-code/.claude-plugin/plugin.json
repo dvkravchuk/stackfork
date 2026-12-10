@@ -1,0 +1,6 @@
+{
+  "name": "stackfork",
+  "version": "0.1.0",
+  "description": "Create and open stackfork workspaces from a pane beside the chat (/workspace)",
+  "types": "./types/index.d.ts"
+}

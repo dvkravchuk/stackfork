@@ -1,0 +1,17 @@
+{
+  "name": "Sample.Stack",
+  "root": "../repos",
+  "repos": [
+    { "folder": "api", "base": "main" },
+    { "folder": "quotes", "base": "main" },
+    { "folder": "web", "base": "main" }
+  ],
+
+  "hooks": [
+    {
+      "when": "quotes=local",
+      "up": "ns='{workspace}'; t=${TMPDIR:-/tmp}; [ \"${OS:-}\" = Windows_NT ] && t=${TMP:-$t}; d=\"$t/sample-stack/${ns:-main}\"; mkdir -p \"$d\"; [ -f \"$d/quote.txt\" ] || echo 'Simple is better than complex.' > \"$d/quote.txt\"",
+      "rm": "t=${TMPDIR:-/tmp}; [ \"${OS:-}\" = Windows_NT ] && t=${TMP:-$t}; rm -rf \"$t/sample-stack/{workspace}\""
+    }
+  ]
+}

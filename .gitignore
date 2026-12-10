@@ -1,0 +1,10 @@
+bin/
+obj/
+node_modules/
+cli/dist/
+.DS_Store
+.tags
+.playwright-cli/
+TestResults/
+docs/dist/
+docs/.astro/

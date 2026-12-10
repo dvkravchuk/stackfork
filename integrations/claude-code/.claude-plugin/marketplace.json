@@ -1,0 +1,5 @@
+{
+  "name": "stackfork",
+  "owner": { "name": "stackfork" },
+  "plugins": [{ "name": "stackfork", "source": "./" }]
+}

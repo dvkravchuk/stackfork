@@ -1,0 +1,6 @@
+{
+  "quotes": {
+    "env": { "Quotes:Url": "{url}", "Quotes:ApiKey": "{apiKey}" },
+    "dev": { "url": "https://example.com/", "apiKey": "{secret:quotes-dev}", "health": "/" }
+  }
+}

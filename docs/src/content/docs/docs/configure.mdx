@@ -1,0 +1,190 @@
+---
+title: Configure a stack
+description: A stack is a folder of config files that describes the services of your repos. stackfork generates the Aspire AppHost from them and forks the stack per task.
+---
+
+import { FileTree } from '@astrojs/starlight/components';
+
+## What a stack is
+
+Three JSONC files sit at the root of the stack folder, with your secrets next to them. This is the layout of the sample that ships in the repo:
+
+<FileTree>
+- Sample.Stack/
+  - stack.jsonc
+  - services.jsonc
+  - externals.jsonc
+  - secrets.example.jsonc
+  - secrets.jsonc gitignored
+  - personal.jsonc gitignored
+</FileTree>
+
+- **stack**: a folder like `Sample.Stack` that describes the services of several git repos.
+- **main**: the stack running over your main checkouts on its usual ports.
+- **workspace**: a fork of the stack for one task: git worktrees of every repo in `.workspaces/<id>/repos/<Folder>`, and its own copy of the stack on its own ports.
+
+A stack that needs its own C# can name an AppHost project with `appHost` in `stack.jsonc` and call `AddStack()` from the `Stackfork.Hosting` package. Use the same version as your CLI.
+
+## stack.jsonc
+
+One file, two readers. The CLI reads the repos and workspace rules; the AppHost reads the hooks.
+
+```jsonc title="Sample.Stack/stack.jsonc"
+{
+  // --- read by the CLI ---
+  "name": "Sample.Stack",
+  "repos": [
+    { "folder": "api",    "base": "main" },
+    { "folder": "quotes", "base": "main" },
+    { "folder": "web",    "base": "main" }
+  ],
+  // --- read by the AppHost ---
+  "hooks": [
+    { "when": "quotes=local", "up": "...", "rm": "..." }
+  ]
+}
+```
+
+| Key | What it does |
+| --- | --- |
+| `name` | Display name, shown in the dashboard title. Required. |
+| `root` | Folder of your main checkouts, relative to the stack. Default `".."`. |
+| `appHost` | Name of the AppHost folder inside the stack. Required. |
+| `repos[]` | `folder`, `base` branch, `copy` (files and folders copied from main), `setup` (commands run in the new worktree). |
+| `workspace.idPattern` | Regex every workspace id must match. Whatever it allows, an id is only letters, digits, `.`, `_` and `-`, so it is safe as a folder name and in a shell command. |
+| `workspace.idMax` | Longest workspace id. Default 24. |
+| `vpn` | Optional. A VPN name only `sfk doctor` checks. No key, no row. |
+| `tools` | More tools `sfk doctor` checks. `git`, `aspire`, `dotnet`, `yarn` and each `command` service's command are found from the catalog. |
+| `snapshot.skip` | More paths the workspace's copy of the stack leaves out, besides build output and `secrets.jsonc`. |
+| `rm.disposable` | More names `sfk rm` may delete without asking, besides build output such as `bin`, `obj`, `node_modules` in a worktree. In the workspace folder itself, only these names (and `.DS_Store`) are deleted without asking. |
+| `rm.archive` | Names (`*` and `?`) in the workspace folder that `sfk rm` takes as its own and copies to `~/.stackfork/archive/<id>/<time>/` before removing anything, such as notes another tool keeps there. |
+| `doctor.required` | Local systems that fail `sfk doctor` when down, instead of showing as `off`. |
+| `hooks` | Pairs of `up` / `rm` commands. See [Hooks](#hooks). |
+| `skills` | Skill folders of the stack (its facts for Claude), linked into `~/.claude/skills` by `sfk stacks add`. |
+
+An unknown key is an error that names it, for example `repos[1].nope`. The CLI skips the AppHost's keys and the AppHost skips the CLI's, so `sfk check` is the one place that checks the whole file. An old `switches` section is an error too: a shared system such as a database or a message broker goes to [externals.jsonc](#externalsjsonc-and-secrets), a switch of one service's own to its `uses.envByTarget`.
+
+## services.jsonc
+
+The catalog of resources the AppHost runs. Values in braces are filled in per stack, so each workspace gets its own ports and URLs.
+
+```jsonc title="Sample.Stack/services.jsonc"
+{
+  "services": {
+    // Every stack runs its own Redis.
+    "redis-local": {
+      "command": "redis-server",
+      "args": ["--port", "{self.tcp.targetPort}", "--save", ""]
+    },
+    "api": {
+      "project": "api/Api.csproj",
+      "env": {
+        "Redis:ConnectionString": "localhost:{redis-local.tcp.port}"
+      },
+      "uses": {
+        "quotes": { "default": "local" },
+        "log-level": {
+          "default": "quiet",
+          "envByTarget": {
+            "quiet":   { "Logging:LogLevel:Default": "Warning" },
+            "verbose": { "Logging:LogLevel:Default": "Debug" }
+          }
+        }
+      }
+    },
+    "web": {
+      "home": "/",
+      "workspacePorts": { "http": 0 },
+      "env": { "API_URL": "{api.http.url}" }
+      // ...
+    }
+    // ... quotes
+  }
+}
+```
+
+- `home` makes a service an app: the link `sfk ls` and `sfk url` show and `sfk open --app` opens. A stack can have none, one or several.
+- `workspacePorts` pins an endpoint to a fixed offset in the workspace's port window, so its URL is predictable.
+- `uses` declares a dependency; the dashboard gets a `switch-<name>` command to flip it between its targets: `local` when the dependency is a service in this file, and each environment of it in `externals.jsonc`. `env` maps the service's settings to the target's variables: `{url}` and `{apiKey}` for `local`, whatever the environment defines for the others. Without `env`, the dependency's own `env` in `externals.jsonc` applies; one of the two is required. `from` names the dependency when the key is another name. `default` is the target it starts on.
+- `envByTarget` lists targets of the service's own, each with the settings it sets. Alone it is a switch of its own, like `log-level` above. Next to a dependency it adds to that dependency's targets, for example one that sets nothing (`"none": {}`), so the service keeps its own settings by default; a name the dependency already has is an error.
+- `health` is the HTTP health check path. `otel: true` says the service sends OpenTelemetry. `sharedPorts: true` keeps main's ports in every stack, for ports hardcoded in product code, so only one stack at a time can run it. `sfk ls <id>` shows all three per resource, with the service's repo.
+- A list in `ports`, such as `"https": [5000, 5100, 5200]`, is a pool endpoint: for a callback that allows only some local ports, such as an identity provider's redirect URIs. Its tokens (`{self.https.url}`, `{self.https.port}`) take the first port of the list that no other running stack holds and nothing listens on, when the service starts. Use them in the `envByTarget` entry that needs the port, and main and every workspace on that target each get their own port. The service keeps it until its stack stops or the target is switched; the dashboard and `sfk url` show the URL on it, and with the whole list taken the start fails naming who holds each port.
+
+## externals.jsonc and secrets
+
+Systems a dependency can switch to: deployed services, and shared systems such as a database or a message broker. Each one has its environments, and each environment its variables. Values take the same braces as `services.jsonc`, and keys never sit here: `{secret:name}` and `{cs:name}` point into `secrets.jsonc`.
+
+```jsonc title="Sample.Stack/externals.jsonc"
+{
+  "quotes": {
+    "env": { "Quotes:Url": "{url}", "Quotes:ApiKey": "{apiKey}" },
+    "dev": {
+      "url": "https://example.com/",
+      "health": "/",
+      "apiKey": "{secret:quotes-dev}"
+    }
+  },
+  "rabbitmq": {
+    "env": { "RabbitMq:Url": "{url}", "RabbitMq:Username": "{user}", "RabbitMq:Password": "{password}" },
+    "local": { "url": "amqp://localhost/{workspace}", "user": "{cs:rabbitmq-local:user}", "password": "{cs:rabbitmq-local:password}" },
+    "dev":   { "url": "{cs:rabbitmq-dev}", "user": "{cs:rabbitmq-dev:user}", "password": "{cs:rabbitmq-dev:password}" }
+  }
+}
+```
+
+- `env` isn't an environment: it is what a service that uses the system gets when its `uses` entry has no `env` of its own.
+- Every other key is an environment. Its keys are variables, used as `{name}` in `env`; `url` and `apiKey` are only the usual names. `apiKey` must be a `{secret:name}`.
+- `health` isn't a variable: it is the path `sfk doctor` checks on an `http(s)` `url`.
+- A service then needs only `"rabbitmq": { "default": "local" }` in its `uses`.
+
+```jsonc title="secrets.jsonc"
+{
+  "Secrets": {
+    "quotes-dev": "demo-key"
+  }
+}
+```
+
+:::caution
+`secrets.jsonc` is gitignored and is the only place secrets live. Keep one copy, in main: every workspace reads it from there.
+:::
+
+`sfk ext` lists every external system: the connection strings in `secrets.jsonc` and each environment here with an `http(s)` `url` as `<env>-<service>` (`dev-quotes`). An environment without one, like `rabbitmq` above, is reached through its connection strings, so `sfk ext` and `sfk doctor` skip it. Only `{secret:name}` is filled in. A secret that isn't in `Secrets` shows as `missing Secrets:quotes-dev`, and `sfk doctor` fails on it. `sfk ext --reveal` prints the keys, and also the secrets nothing refers to.
+
+## Hooks
+
+A hook gives a shared resource its own namespace per stack. The sample makes a folder per workspace whenever `quotes` runs locally:
+
+```jsonc title="Sample.Stack/stack.jsonc"
+"hooks": [
+  {
+    "when": "quotes=local",
+    "up": "mkdir -p \"${TMPDIR:-/tmp}/sample-stack/{workspace}\"",
+    "rm": "rm -rf \"${TMPDIR:-/tmp}/sample-stack/{workspace}\""
+  }
+]
+```
+
+- `up` runs before the first resource that uses the target in `when`, once per AppHost start.
+- Just before `up` runs, the hook is recorded in `hooks.done`, even if `up` then fails: the service starts anyway.
+- `rm` runs on `sfk rm`, and only for hooks in `hooks.done`. A workspace that never used the target never cleans it up.
+
+Both commands take the same tokens: `{workspace}` is the workspace id, and `{-workspace}` is `-<id>`, handy as a suffix. `{-ws}` is `-ws-<id>` with every `-` in the id turned into `_`, for a name prefix that never starts another stack's names: workspaces `auth` and `auth-x` get `-ws-auth` and `-ws-auth_x`, and main has no `-ws-` names. All three are empty in main.
+
+:::note[Windows]
+Hooks and setup commands run in Git for Windows' `sh`, so the same command works on macOS and Windows.
+:::
+
+## Register and check
+
+Tell stackfork where the stack is, validate the files, then check tools and external systems.
+
+```sh
+sfk stacks add ~/demo/Sample.Stack --name sample
+sfk check
+sfk doctor
+```
+
+`sfk doctor --ext <name>` checks one external system on its own. `sfk check` reads all three files and `secrets.jsonc`: a typo in any key, a hook `when` used twice, a `project` path outside your repos, a reference to a secret you don't have. Stackfork.Hosting checks its own parts, so the same check works for a C# and a TypeScript AppHost. `sfk check --explain api` shows where each of a service's variables comes from, without values. `sfk check <id>` checks a workspace's snapshot.
+
+`sfk stacks` lists registered stacks and `sfk stacks rm <name>` removes one. You can register several stacks. Workspace ids are unique per machine, so commands take just the id.

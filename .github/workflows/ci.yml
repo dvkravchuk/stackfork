@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+        node: ['22.13', '24', '26']
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci && npm run build
+        working-directory: cli
+      - if: runner.os != 'Windows'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq zsh
+      - if: runner.os != 'Windows'
+        run: zsh tests/run.zsh
+      - if: runner.os == 'Windows'
+        name: Smoke test (node, and sfk through the shim npm makes)
+        working-directory: cli
+        run: |
+          node dist/cli.js --help
+          npx --yes --package=. -- sfk --help
+
+  hosting:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: dotnet tool install -g Aspire.Cli --version 17.0.1
+      - run: dotnet build src/Stackfork.Hosting -c Release
+      - run: dotnet test src/Stackfork.Hosting.Tests
+      - run: sh samples/setup.sh "$RUNNER_TEMP/demo"

@@ -1,0 +1,39 @@
+:root {
+	--sl-font: 'IBM Plex Sans', system-ui, sans-serif;
+	--sl-font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+	--sl-color-accent-low: #13262a;
+	--sl-color-accent: #4fd1c5;
+	--sl-color-accent-high: #b5f0ea;
+	--sl-color-white: #e9e7e2;
+	--sl-color-gray-1: #d7dce2;
+	--sl-color-gray-2: #c3cad3;
+	--sl-color-gray-3: #9aa3ae;
+	--sl-color-gray-4: #5b6573;
+	--sl-color-gray-5: #2b3440;
+	--sl-color-gray-6: #141920;
+	--sl-color-black: #0e1116;
+
+	--sl-color-blue-low: #13262a;
+	--sl-color-blue: #4fd1c5;
+	--sl-color-blue-high: #b5f0ea;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #ccf2ee;
+	--sl-color-accent: #0f766e;
+	--sl-color-accent-high: #0b4f4a;
+	--sl-color-white: #0e1116;
+	--sl-color-gray-1: #1e252e;
+	--sl-color-gray-2: #2b3440;
+	--sl-color-gray-3: #4b5563;
+	--sl-color-gray-4: #9aa3ae;
+	--sl-color-gray-5: #d7dce2;
+	--sl-color-gray-6: #eef1f4;
+	--sl-color-gray-7: #f6f7f9;
+	--sl-color-black: #ffffff;
+
+	--sl-color-blue-low: #ccf2ee;
+	--sl-color-blue: #0f766e;
+	--sl-color-blue-high: #0b4f4a;
+}

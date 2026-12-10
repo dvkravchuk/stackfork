@@ -1,0 +1,49 @@
+{
+  "services": {
+    "redis-local": {
+      "command": "redis-server",
+      "args": ["--port", "{self.tcp.targetPort}", "--save", "", "--appendonly", "no"],
+      "ports": { "tcp": 6380 },
+      "icon": "Database",
+      "autoStart": true
+    },
+
+    "api": {
+      "project": "api/api.csproj",
+      "ports": { "http": 5101 },
+      "health": "/health",
+      "env": {
+        "Redis:ConnectionString": "localhost:{redis-local.tcp.port}",
+        "Cors:Origin": "{web.http.url}"
+      },
+      "uses": {
+        "quotes": { "default": "local" },
+        "log-level": {
+          "default": "quiet",
+          "envByTarget": {
+            "quiet": { "Logging:LogLevel:Default": "Warning" },
+            "verbose": { "Logging:LogLevel:Default": "Debug" }
+          }
+        }
+      }
+    },
+
+    "quotes": {
+      "project": "quotes/quotes.csproj",
+      "ports": { "http": 5102 },
+      "health": "/health",
+      "url": "{self.http.url}/quote",
+      "group": "api",
+      "env": { "QUOTES_NAMESPACE": "{workspace}", "QUOTES_BUS": "quotes{-ws}" }
+    },
+
+    "web": {
+      "project": "web/web.csproj",
+      "ports": { "http": 5100 },
+      "workspacePorts": { "http": 0 },
+      "home": "/",
+      "health": "/",
+      "env": { "API_URL": "{api.http.url}" }
+    }
+  }
+}

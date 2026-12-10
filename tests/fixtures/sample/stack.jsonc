@@ -1,0 +1,13 @@
+{
+  "name": "Sample.Stack",
+  "appHost": "Sample.Stack.AppHost",
+  "repos": [
+    { "folder": "api", "base": "development", "copy": ["docs/CLAUDE.local.md"] },
+    { "folder": "quotes", "base": "main", "copy": ["CLAUDE.local.md"] },
+    { "folder": "web", "base": "dev", "copy": ["CLAUDE.local.md", "node_modules"], "setup": ["yarn install --frozen-lockfile"] }
+  ],
+  "workspace": { "idPattern": "^[0-9]+(-[a-z0-9]+)*$" },
+  "tools": ["yarn"],
+  "snapshot": { "skip": [".playwright-cli"] },
+  "hooks": [{ "when": "quotes=local", "up": "hookstub up", "rm": "hookstub rm" }]
+}

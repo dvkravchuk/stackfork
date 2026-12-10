@@ -1,0 +1,16 @@
+{
+  "checks": [
+    { "category": "aspire", "name": "cli-version", "status": "warning", "message": "Aspire CLI version 13.6.0 is out of date.", "fix": "Run 'dotnet tool update -g Aspire.Cli'.", "metadata": { "currentVersion": "13.6.0", "latestVersion": "17.0.1" } },
+    { "category": "environment", "name": "operating-system", "status": "pass", "message": "Operating system: macOS" },
+    { "category": "sdk", "name": "dotnet-sdk", "status": "pass", "message": ".NET 10.0.100 installed" },
+    { "category": "environment", "name": "dev-certs", "status": "fail", "message": "HTTPS development certificate is not trusted", "fix": "Run aspire certs trust." },
+    { "category": "container", "name": "docker", "status": "warning", "message": "Docker: installed but not running", "fix": "Start Docker daemon" },
+    { "category": "aspire", "name": "dcp-connection", "status": "warning", "message": "DCP answered slowly" },
+    { "category": "devtools", "name": "vscode-extension", "status": "pass", "message": "Aspire extension for VS Code is installed" }
+  ],
+  "summary": { "passed": 3, "warnings": 3, "failed": 1 },
+  "installations": [
+    { "path": "/opt/aspire-a/aspire", "pathStatus": "active", "status": "ok" },
+    { "path": "/opt/aspire-b/aspire", "pathStatus": "shadowed", "status": "ok" }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "name": "stackfork",
+  "version": "0.1.0",
+  "description": "One isolated workspace per task: git worktrees of every repo and its own Aspire stack on its own ports.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dvkravchuk/stackfork.git"
+  },
+  "type": "module",
+  "bin": {
+    "stackfork": "dist/cli.js",
+    "sfk": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "REFERENCE.md"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist.next',{recursive:true,force:true})\" && tsc -p . --outDir dist.next && node scripts/swap-dist.mjs",
+    "prepack": "node -e \"for (const f of ['README.md', 'REFERENCE.md', 'LICENSE']) require('fs').copyFileSync('../' + f, f)\" && npm run build",
+    "test": "zsh ../tests/run.zsh",
+    "ds:sync": "node scripts/sync-design-system.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
+    "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@tediousjs/connection-string": "1.1.3",
+    "amqplib": "2.4.3",
+    "jsonc-parser": "3.3.1",
+    "pg": "8.23.1",
+    "tedious": "20.4.3"
+  }
+}
