@@ -176,7 +176,7 @@ export function refsTo(docs: any, kind: string, name: string, x?: string): any[]
     });
   }
   if (kind === 'repo') {
-    for (const [s, v] of Object.entries(svcs)) if (isObj(v)) for (const f of ['project', 'yarn']) {
+    for (const [s, v] of Object.entries(svcs)) if (isObj(v)) for (const f of ['project', 'yarn', 'npm', 'python', 'dockerfile', 'cwd']) {
       const p = (v as any)[f];
       if (typeof p === 'string' && (p === name || p.startsWith(name + '/'))) add(S, ['services', s, f], 'path');
     }

@@ -120,7 +120,7 @@ export const config: Page = {
   <div id="toast" role="status"></div>
   <div class="split">
     <nav class="files" aria-label="Config files" id="files">
-      <div class="sfa-field"><label class="sfa-field__label" for="q">Search entries</label><input type="search" id="q" placeholder="shop-web, sql-dev, auth0…" autocomplete="off" spellcheck="false"></div>
+      <div class="sfa-field"><label class="sfa-field__label" for="q">Search entries</label><input type="search" id="q" placeholder="shop-web, sql-dev, redis-local…" autocomplete="off" spellcheck="false"></div>
       <div id="tree"></div>
       <p class="legend"><span><span class="sfa-dot dot-fail" aria-hidden="true"></span>sfk check error</span><span><span class="sfa-dot dot-warn" aria-hidden="true"></span>sfk check warns</span><span><span class="sfa-dot dot-dirty" aria-hidden="true"></span>unsaved</span></p>
     </nav>
@@ -283,7 +283,7 @@ function askName(title, sub, value, problem, okLabel, notes) {
   }, { once: true }));
 }
 const ADD_NOTE = {
-  svc: 'It starts empty: set its project under Run (yarn or command in JSONC).',
+  svc: 'It starts empty: set its project under Run (yarn, npm, python, command, image or dockerfile in JSONC).',
   ext: 'Add its environments next, such as dev and stage.',
   env: 'It starts with an empty url. Consumers read each variable as {name}.',
   repo: 'A folder under the stack root with the repo checked out. Its base branch starts as main.',
@@ -647,13 +647,14 @@ function wsHint(off) {
 }
 function formService(n) {
   const f = 'services.jsonc', P = ['services', n], s = isObj(svcs()[n]) ? svcs()[n] : {}, p = (k) => P.concat(k);
-  const run = ['project', 'yarn', 'command'].find((k) => s[k] !== undefined) || 'project';
+  const run = ['project', 'yarn', 'npm', 'python', 'command', 'image', 'dockerfile'].find((k) => s[k] !== undefined) || 'project';
   const groups = keys((D(f) || {}).groups);
   const gopts = groups.map((g) => ({ value: g, label: g + ' (group)' })).concat(keys(svcs()).filter((x) => x !== n && !groups.includes(x)).map((x) => ({ value: x })));
   const ports = isObj(s.ports) ? s.ports : {}, wp = isObj(s.workspacePorts) ? s.workspacePorts : {};
   const runCard = card('Run', null, 'How sfk starts it in main and in every workspace', el('div', { className: 'grid' },
     field(f, p([run]), run, { full: true }),
-    run === 'yarn' ? field(f, p(['script']), 'script', { ph: 'start' }) : null,
+    run === 'yarn' || run === 'npm' ? field(f, p(['script']), 'script', { ph: 'start' }) : null,
+    run === 'command' ? field(f, p(['cwd']), 'cwd', { ph: 'the stack folder' }) : null,
     run === 'project' ? field(f, p(['launchProfile']), 'launchProfile', { ph: 'the first profile' }) : null,
     choice(f, p(['group']), 'group · its dashboard parent', gopts, 'none'),
     Object.entries(ports).map(([ep, v]) => Array.isArray(v) ? ro('ports.' + ep + ' · pool', 'pool ' + v.join(', ')) : field(f, p(['ports', ep]), 'ports.' + ep + ' · main', { num: true, conv: numOr })),

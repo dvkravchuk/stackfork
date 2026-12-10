@@ -1,32 +1,35 @@
 <div align="center">
 
-# stackfork
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/logo-dark.svg">
+    <img src="docs/public/logo.svg" height="36" align="absmiddle" alt="">
+  </picture>
+  stackfork
+</h1>
 
 ### An AI-native development environment
 
-**Give Claude Code your whole system, not one repo.** stackfork runs every service of your stack locally,
+**Give your coding agent your whole system, not one repo.** stackfork runs every service of your stack locally,
 forks it per task into isolated worktrees and ports, and hands the agent the controls: start and stop
 services, switch a dependency between local and dev, read logs and traces, check what's reachable.
+
+Works with **Claude Code** (first-class), Codex, GitHub Copilot, Cursor, Gemini CLI
+[and more](https://dvkravchuk.github.io/stackfork/docs/agents/).
 
 [![CI](https://github.com/dvkravchuk/stackfork/actions/workflows/ci.yml/badge.svg)](https://github.com/dvkravchuk/stackfork/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![macOS | Linux | Windows](https://img.shields.io/badge/os-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey)
 ![Built on Aspire](https://img.shields.io/badge/built%20on-Aspire-512bd4)
 
-[Docs](https://dvkravchuk.github.io/stackfork/) · [Quick start](#quick-start) · [Features](#features) · [Reference](REFERENCE.md)
+[Docs](https://dvkravchuk.github.io/stackfork/) · [Why](#why) · [Features](#features) · [See it work](#see-it-work) · [Web UI](#web-ui) · [Quick start](#quick-start) · [Reference](REFERENCE.md)
 
 </div>
 
-```mermaid
-flowchart LR
-    agent["Claude Code"] --> sfk{{"stackfork"}}
-    sfk --> ws["Workspaces<br/>a worktree of every repo, per task"]
-    sfk --> svc["Services<br/>start, stop, health, URLs"]
-    sfk --> tgt["Targets<br/>each dependency: local, dev or stage"]
-    sfk --> env["Environments<br/>secrets and settings per env"]
-    sfk --> obs["Logs, traces, state"]
-    sfk --> doc["Doctor<br/>are the hosts reachable?"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/readme-hero-dark.svg">
+  <img src="docs/public/readme-hero-light.svg" width="100%" alt="Claude Code, other coding agents and the web UI drive stackfork, which gives each task a workspace with worktrees of every repo, its services, targets per dependency, secrets and env vars, and logs and traces.">
+</picture>
 
 ## Why
 
@@ -38,33 +41,139 @@ An agent in that world works half blind: it edits code in one checkout, and you 
 window into the chat. stackfork closes that gap. The agent works inside the same environment your code
 runs in, with direct access to the services, their logs and traces, and the switches between environments.
 
+| | |
+| --- | --- |
+| **Agent-native** | The agent runs it through a skill that ships with stackfork. No prompts to memorize. |
+| **Every repo, per task** | One workspace holds a worktree of every repo. One chat, many repos. |
+| **Local, dev or stage** | Run one dependency locally while the rest stay on dev, per service. |
+| **Processes or containers** | Run each service as a plain process or as a container, and mix both in one stack. Docker is needed only for the containers. |
+
+### Made for
+
+- **Legacy systems** with many dependencies and long-lived environments.
+- **Microservices** that only make sense when several run together.
+- **Mixed environments**: one dependency local, the rest on dev, switched in a second.
+- **Parallel work**: one isolated workspace per task, side by side, no port clashes.
+- **Processes or containers**: run each service as a plain process or as a container, and mix both in one stack. Docker is needed only for the containers.
+- **Your own agentic SDLC**: a scriptable base (`--json` on every command) for the orchestrators you build on top.
+
 ## Features
 
 | | |
 | --- | --- |
 | **Workspace manager** | `sfk new <task>` makes one folder per task: a git worktree of every repo in the stack, its own copy of the stack, a VS Code workspace and a Claude session rooted in it. One chat, many repos. |
 | **Target manager** | Point each dependency at `local`, `dev` or `stage`, per service, and keep the choice across restarts. Set env vars for a local service without touching its repo. |
-| **Environment manager** | Connection strings and secrets per environment live in the stack folder, never in a repo. The agent reads one value when it needs it, never the whole file. |
+| **Environment manager** | Databases, brokers and deployed services are defined once in `externals.jsonc`, with their `local`, `dev` and `stage` variants; each service picks one through its targets. |
+| **Secret manager** | Secrets live in the stack's `secrets.jsonc`, never in a product repo and never committed (`personal.jsonc` holds your non-secret personal values). `sfk config secret <name>` sets one from stdin. `sfk ext` lists external systems without secrets; `sfk ext <name> --reveal` or `--copy` gives the agent exactly one value when it needs it. Inside a workspace the agent can't read `secrets.jsonc` whole, and `doctor` and `check` never print a secret. |
 | **Resource manager** | Each workspace gets its own port window, Redis and other local resources, so parallel tasks never collide. |
 | **Logs, traces, state** | Every service's state, health, console logs and traces are one command away for the agent, kept short enough to fit its context. |
 | **Doctor** | `sfk doctor` checks the tools, the stack config and every external system: DNS, TCP and a real login to SQL Server, Postgres, RabbitMQ, Service Bus and Redis. |
+| **Web UI** | `sfk ui` opens a local page over the same commands: workspaces, services and targets, the stack config as a form, and Doctor. |
 | **stackfork band** | A strip above the Claude Code prompt to create, open and switch workspaces without leaving the chat. |
-| **Agent-native** | Ships a Claude Code skill, so the agent picks the right command on its own: no prompts to memorize. Every command also speaks `--json`. |
+| **Agent-native** | Ships an agent skill, so the agent picks the right command on its own: a Claude Code plugin first-class, and the same skill for Codex and other skill-aware agents. Every command also speaks `--json`. |
+| **Stack from your repos** | Say "set up stackfork for these repos": the `stackfork-init` skill reads them (.NET, Node, Vite, Angular, Python, Rust and their config files), asks what the code can't tell and writes the stack's files. |
 
-## Made for
+## See it work
 
-- **Legacy systems** with many dependencies and long-lived environments.
-- **Microservices** that only make sense when several run together.
-- **Mixed environments**: one dependency local, the rest on dev, switched in a second.
-- **Parallel work**: one isolated workspace per task, side by side, no port clashes.
-- **No Docker**: services run as plain processes, the way you run them from your IDE.
-- **Your own agentic SDLC**: a scriptable base (`--json` on every command) for the orchestrators you build on top.
+You talk to the agent; it runs `sfk` and you see the result in the web UI. Four moments from the sample stack:
+
+**"Start task 142 in a new workspace."** The agent runs `sfk new 142-quote-filter`:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/flow-new-workspace-dark.png">
+  <img src="docs/public/ui/flow-new-workspace-light.png" width="100%" alt="Workspace 142-quote-filter in sfk ui: stopped, ports 41300-41399, a detached worktree of api, quotes and web, with Up and Remove buttons.">
+</picture>
+
+**"Point api at the quotes service on dev."** The agent runs `sfk targets 101-demo api.quotes=dev`; only `api` restarts:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/flow-points-at-dark.png">
+  <img src="docs/public/ui/flow-points-at-light.png" width="640" alt="The Points at panel of api in sfk ui: log-level on quiet, and quotes on dev, marked switched in 101-demo.">
+</picture>
+
+**"The quote on the web page looks wrong. Find out why."** The agent runs `sfk ls 101-demo` and calls the api:
+
+> **Agent:** `api` takes its quotes from dev, and dev answers `/quote` with an HTML page, not a quote. The local
+> `quotes` service answers correctly; switch back with `sfk targets 101-demo api.quotes=local`?
+
+**"Is the dev quotes service reachable?"** The agent runs `sfk doctor --ext dev-quotes`: it answers 200, and its key stays hidden.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/flow-ext-dark.png">
+  <img src="docs/public/ui/flow-ext-light.png" width="300" alt="dev-quotes in sfk ui: https://example.com/ answers 200 on its health check; its API key is masked, and Copy puts it on the clipboard without showing it.">
+</picture>
+
+<details>
+<summary>What the agent can't do</summary>
+
+Inside a workspace, Claude Code gets guardrails: edits to your main checkouts and to the stack are blocked,
+a hook asks for a branch before the first edit, and `secrets.jsonc` can't be read whole. `sfk stacks add` and
+`sfk stacks rm` refuse inside a Claude session; you run them yourself.
+
+</details>
+
+## Web UI
+
+`sfk ui` opens a local page on 127.0.0.1 over the same `sfk` commands, and every button shows the command it runs.
+Switch a dependency's target, start and stop services, edit the stack as a form, see what Doctor found.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/services-dark.png">
+  <img src="docs/public/ui/services-light.png" width="100%" alt="The Services tab of workspace 101-demo in sfk ui: four services running and healthy, api selected, and its dependency quotes switched to dev in this workspace.">
+</picture>
+
+<table>
+<tr>
+<td width="50%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/workspaces-dark.png">
+  <img src="docs/public/ui/workspaces-light.png" alt="The Workspaces page: main stopped, 101-demo running with 4 of 4 services, its repos and buttons for Claude, Dashboard, Down and Remove.">
+</picture>
+<p align="center"><b>Workspaces</b>: every task's state, apps and repos</p>
+</td>
+<td width="50%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/config-dark.png">
+  <img src="docs/public/ui/config-light.png" alt="The Config page: the api service of services.jsonc as a form, with its project, ports, health check and its dependencies.">
+</picture>
+<p align="center"><b>Config</b>: the stack files as a form, checked before saving</p>
+</td>
+</tr>
+</table>
+
+<details>
+<summary>Health: modules, tools and external systems, from <code>sfk doctor</code></summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/health-dark.png">
+  <img src="docs/public/ui/health-light.png" width="100%" alt="The Health page: no problems, modules ready, and the tools git and dotnet with their versions.">
+</picture>
+
+</details>
+
+## stackfork band
+
+In Claude Code, the band sits right above the prompt: the workspace you are in, its state, its apps and what
+Doctor found, one click away.
+
+<img src="docs/public/band/band-apps.png" width="100%" alt="The stackfork band above the Claude Code prompt: workspace 101-demo, 2 of 3 apps running, with its apps listed: Aspire UI, web, api (unhealthy, with Restart) and quotes (not started, with Start).">
+
+<details>
+<summary>The Workspaces pane: every workspace of the stack as one row</summary>
+
+<img src="docs/public/band/band-pane.png" width="100%" alt="The Workspaces pane: main, 101-demo running with its apps, 102-quote-cache whose last start failed, and 103-price-rounding.">
+
+</details>
 
 ## How it works
 
 A **stack** is a folder of config files that lists your repos, their services and the external systems they
-use. stackfork generates an [Aspire](https://aspire.dev) AppHost from it: one workspace, one Aspire. Your
-product repos stay as they are; teammates keep running them from their IDE without stackfork.
+use. stackfork generates an [Aspire](https://aspire.dev) AppHost from it: one workspace, one Aspire. Run each
+service as a plain process or as a container, and mix both in one stack; Docker is needed only for the
+containers. Your product repos stay as they are; teammates keep running them from their IDE without stackfork.
+
+A service can be a .NET project, an npm or yarn app (Node, TypeScript, React, Angular), a Python script, any
+command (`cargo run`, `go run`, ...), or a container from an image or a Dockerfile: see [Languages](https://dvkravchuk.github.io/stackfork/docs/languages/).
 
 ```
 my.stack/
@@ -82,32 +191,28 @@ task, under `.workspaces/<id>/`, on its own window of ports.
 Needs Node 22.13+, the .NET 11 SDK, Aspire CLI 17 and git. macOS, Linux or Windows (with Git for Windows).
 
 ```sh
-npm i -g stackfork                      # gives you `stackfork` and its short name `sfk`
-
-git clone https://github.com/dvkravchuk/stackfork.git
-stackfork/samples/setup.sh ~/demo       # three small sample repos and a stack
-sfk stacks add ~/demo/Sample.Stack --name sample
-sfk doctor
+npm i -g stackfork                                   # the CLI: `stackfork`, or `sfk` for short
+claude plugin marketplace add dvkravchuk/stackfork   # the skill and the band for Claude Code
+claude plugin install stackfork@stackfork
+sfk stacks add ~/my.stack --name my                  # register your stack
+sfk ui                                               # the web UI
 ```
 
-Fork it for a task and run it:
+No stack yet? Ask your agent to "set up stackfork for these repos". Other agents:
+[Codex, Copilot and more](https://dvkravchuk.github.io/stackfork/docs/agents/).
+
+<details>
+<summary>Try it on the sample stack first</summary>
 
 ```sh
-$ sfk new 101-demo
-101-demo: ports 23000-23099
-api, quotes, web: worktrees at origin/main
-
-$ sfk up 101-demo
-$ sfk ls 101-demo
-RESOURCE     STATE       HEALTH     REPO    CHECK    URLS / TARGETS
-api          Running     Healthy    api     /health  http://localhost:23011/  quotes=local log-level=quiet
-quotes       NotStarted             quotes  /health
-redis-local  Running                        none     tcp://localhost:23012
-web          Running     Healthy    web     /        http://localhost:23000/
-
-$ sfk targets 101-demo api.quotes=dev   # api now talks to quotes on dev
-$ sfk open 101-demo --claude            # Claude Code, rooted in the workspace
+git clone https://github.com/dvkravchuk/stackfork.git
+stackfork/samples/setup.sh ~/demo                    # small sample repos and two stacks
+sfk stacks add ~/demo/Sample.Stack --name sample
 ```
+
+Then ask your agent to "start task 101 in a new workspace".
+
+</details>
 
 Next: [what a stack is made of](https://dvkravchuk.github.io/stackfork/docs/configure/) and
 [running it day to day](https://dvkravchuk.github.io/stackfork/docs/run/).
@@ -118,8 +223,8 @@ Next: [what a stack is made of](https://dvkravchuk.github.io/stackfork/docs/conf
 | --- | --- |
 | `cli/` | the `stackfork` CLI (npm), its web UI (`sfk ui`) and the Claude Code skill |
 | `src/Stackfork.Hosting/` | the .NET library a stack's AppHost references |
-| `integrations/claude-code/` | the stackfork band for Claude Code |
-| `samples/` | `Sample.Stack` and three small repos to try it on |
+| `integrations/claude-code/` | the Claude Code plugin: the stackfork band, and the skills from `cli/skills` |
+| `samples/` | two stacks to try it on: `Sample.Stack` (.NET) and `Polyglot.Stack` (React, Angular, TypeScript, Python, Rust, Node, .NET) |
 | `docs/` | the docs site |
 | [`REFERENCE.md`](REFERENCE.md) | every command, file and `--json` field |
 
@@ -134,3 +239,6 @@ dotnet test src/Stackfork.Hosting.Tests
 ## License
 
 [MIT](LICENSE)
+
+Claude is a trademark of Anthropic; Codex, GitHub Copilot, Cursor and Gemini CLI are trademarks of their respective
+owners. stackfork is not affiliated with or endorsed by them.

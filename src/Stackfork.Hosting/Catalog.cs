@@ -9,7 +9,14 @@ internal sealed record ServiceConfig
 {
     public string? Project { get; init; }
     public string? Yarn { get; init; }
+    public string? Npm { get; init; }
+    public string? Python { get; init; }
     public string? Command { get; init; }
+    public string? Cwd { get; init; }
+    public string? Image { get; init; }
+    public string? Dockerfile { get; init; }
+    // The port inside the container, per endpoint; "ports" is then the host port.
+    public Dictionary<string, int> ContainerPorts { get; init; } = [];
     public string Script { get; init; } = "start";
     public string? LaunchProfile { get; init; }
     public Dictionary<string, int> Ports { get; init; } = [];
@@ -70,7 +77,7 @@ internal sealed partial class Catalog
     private static readonly string[] OldLocalKeys = ["Targets", "ExternalDependencies", "External", "Resources"];
     private static readonly string[] ServiceKeys =
     [
-        "project", "yarn", "command", "script", "launchProfile", "ports", "workspacePorts", "sharedPorts",
+        "project", "yarn", "npm", "python", "command", "cwd", "image", "dockerfile", "containerPorts", "script", "launchProfile", "ports", "workspacePorts", "sharedPorts",
         "args", "workspaceArgs", "group", "health", "home", "icon", "otel", "autoStart",
         "url", "apiKey", "env", "workspaceEnv", "uses",
     ];
@@ -263,8 +270,14 @@ internal sealed partial class Catalog
         foreach (var (name, service) in services)
         {
             var where = $"services.{name}";
-            if (new[] { service.Project, service.Yarn, service.Command }.Count(v => !string.IsNullOrEmpty(v)) != 1)
-                errors.Add($"{where}: needs exactly one of \"project\", \"yarn\", \"command\".");
+            if (new[] { service.Project, service.Yarn, service.Npm, service.Python, service.Command, service.Image, service.Dockerfile }
+                    .Count(v => !string.IsNullOrEmpty(v)) != 1)
+                errors.Add($"{where}: needs exactly one of \"project\", \"yarn\", \"npm\", \"python\", \"command\", \"image\", \"dockerfile\".");
+            if (service.Cwd is not null && service.Command is null) errors.Add($"{where}: \"cwd\" needs \"command\".");
+            if (service.ContainerPorts.Count > 0 && service.Image is null && service.Dockerfile is null)
+                errors.Add($"{where}: \"containerPorts\" needs \"image\" or \"dockerfile\".");
+            foreach (var (endpoint, port) in service.ContainerPorts.Where(p => p.Value is <= 0 or > 65535))
+                errors.Add($"{where}: containerPorts.{endpoint} must be a port from 1 to 65535.");
             if (service.LaunchProfile is not null && service.Project is null) errors.Add($"{where}: \"launchProfile\" needs \"project\".");
             if (service.Group is { } group && !groups.ContainsKey(group) && !services.ContainsKey(group))
                 errors.Add($"{where}: group \"{group}\" is neither in groups nor in services.");

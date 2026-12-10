@@ -23,6 +23,7 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting" Version="17.0.1" />
     <PackageReference Include="Aspire.Hosting.JavaScript" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Python" Version="17.0.1" />
   </ItemGroup>
 
   <ItemGroup>

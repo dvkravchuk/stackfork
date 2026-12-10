@@ -102,6 +102,21 @@ public sealed class CheckTests : IDisposable
         Assert.DoesNotContain(errors, e => e.Contains("unknown key \"switches\""));
     }
 
+    [Fact]
+    public void RunKeys()
+    {
+        Edit("services.jsonc", "\"project\": \"api/api.csproj\",", "\"project\": \"api/api.csproj\", \"npm\": \"api\",");
+        Edit("services.jsonc", "\"project\": \"web/web.csproj\",", "\"project\": \"web/web.csproj\", \"cwd\": \"web\",");
+        Edit("services.jsonc", "\"containerPorts\": { \"tcp\": 6379 },", "\"containerPorts\": { \"tcp\": 0 }, \"command\": \"redis-server\",");
+        Edit("services.jsonc", "\"project\": \"quotes/quotes.csproj\",", "\"project\": \"quotes/quotes.csproj\", \"containerPorts\": { \"http\": 80 },");
+        var errors = Run().Errors;
+        Assert.Contains(errors, e => e.Contains("services.api: needs exactly one of \"project\", \"yarn\", \"npm\", \"python\", \"command\", \"image\", \"dockerfile\"."));
+        Assert.Contains(errors, e => e.Contains("services.redis-container: needs exactly one of"));
+        Assert.Contains(errors, e => e.Contains("services.redis-container: containerPorts.tcp must be a port from 1 to 65535."));
+        Assert.Contains(errors, e => e.Contains("services.quotes: \"containerPorts\" needs \"image\" or \"dockerfile\"."));
+        Assert.Contains(errors, e => e.Contains("services.web: \"cwd\" needs \"command\"."));
+    }
+
     [Theory]
     [InlineData("switches")]
     [InlineData("Switches")]
@@ -192,7 +207,7 @@ public sealed class CheckTests : IDisposable
     [Fact]
     public void WsTokenIsKnown()
     {
-        Edit("services.jsonc", "\"Redis:ConnectionString\": ", "\"Quotes:Bus\": \"quotes{-ws}\", \"Redis:ConnectionString\": ");
+        Edit("services.jsonc", "\"Cors:Origin\": ", "\"Quotes:Bus\": \"quotes{-ws}\", \"Cors:Origin\": ");
         var result = Run("api");
         Assert.Empty(result.Errors);
         Assert.Contains(result.Explain!, l => l.StartsWith("Quotes:Bus:") && l.EndsWith("quotes{-ws}"));
@@ -222,7 +237,7 @@ public sealed class CheckTests : IDisposable
         try
         {
             Edit("services.jsonc", "\"ports\": { \"http\": 5101 }", "\"ports\": { \"http\": 5101, \"https\": [5501, 5502] }");
-            Edit("services.jsonc", "\"Redis:ConnectionString\": ", "\"Pool\": \"{self.https.url}\", \"Redis:ConnectionString\": ");
+            Edit("services.jsonc", "\"Cors:Origin\": ", "\"Pool\": \"{self.https.url}\", \"Cors:Origin\": ");
             var result = Run("api");
             Assert.Empty(result.Errors);
             Assert.Contains(result.Explain!, l => l.StartsWith("Pool:") && l.EndsWith("{self.https.url}"));

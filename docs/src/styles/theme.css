@@ -1,39 +1,138 @@
+/* Stackfork Design System tokens (dark first, as Starlight is), mapped onto Starlight's properties below. */
 :root {
-	--sl-font: 'IBM Plex Sans', system-ui, sans-serif;
-	--sl-font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+	--sf-bg: #121213;
+	--sf-surface: #1c1c1e;
+	--sf-surface-2: #18181a;
+	--sf-card: #242427;
+	--sf-line: #2e2e32;
+	--sf-line-2: #323236;
+	--sf-chip-bg: #2e2e33;
+	--sf-seg: #3a3a40;
+	--sf-dash: #4a4a4e;
+	--sf-ink: #ececec;
+	--sf-ink-2: #c2c2c2;
+	--sf-muted: #a3a3a3;
+	--sf-link: #8ab4f8;
+	--sf-link-hover: #b6cffb;
+	--sf-btn: #2a2a2e;
+	--sf-btn-line: #43434a;
+	--sf-primary: #ececec;
+	--sf-on-primary: #141415;
+	--sf-claude-bg: #1c2a4a;
+	--sf-claude: #93b4ff;
+	--sf-done-bg: #14321f;
+	--sf-done: #86efac;
+	--sf-you-bg: #3a2416;
+	--sf-you: #fdba74;
+	--sf-ok: #4ade80;
+	--sf-select: #1c2a4a;
+	--sf-select-line: #5576c3;
+	--sf-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
 
-	--sl-color-accent-low: #13262a;
-	--sl-color-accent: #4fd1c5;
-	--sl-color-accent-high: #b5f0ea;
-	--sl-color-white: #e9e7e2;
-	--sl-color-gray-1: #d7dce2;
-	--sl-color-gray-2: #c3cad3;
-	--sl-color-gray-3: #9aa3ae;
-	--sl-color-gray-4: #5b6573;
-	--sl-color-gray-5: #2b3440;
-	--sl-color-gray-6: #141920;
-	--sl-color-black: #0e1116;
+	--sl-font: 'Inter', system-ui, sans-serif;
+	--sl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-	--sl-color-blue-low: #13262a;
-	--sl-color-blue: #4fd1c5;
-	--sl-color-blue-high: #b5f0ea;
+	--sl-color-white: var(--sf-ink);
+	--sl-color-gray-1: #dcdcdc;
+	--sl-color-gray-2: var(--sf-ink-2);
+	--sl-color-gray-3: var(--sf-muted);
+	--sl-color-gray-4: #6b6b70;
+	--sl-color-gray-5: var(--sf-line);
+	--sl-color-gray-6: var(--sf-surface);
+	--sl-color-black: var(--sf-bg);
+
+	--sl-color-accent-low: var(--sf-claude-bg);
+	--sl-color-accent: var(--sf-link);
+	--sl-color-accent-high: #bfd0ff;
+	--sl-color-blue-low: var(--sf-claude-bg);
+	--sl-color-blue: var(--sf-link);
+	--sl-color-blue-high: #bfd0ff;
+	--sl-color-green-low: var(--sf-done-bg);
+	--sl-color-green: var(--sf-ok);
+	--sl-color-green-high: var(--sf-done);
+	--sl-color-orange-low: var(--sf-you-bg);
+	--sl-color-orange: #fb923c;
+	--sl-color-orange-high: var(--sf-you);
 }
 
 :root[data-theme='light'] {
-	--sl-color-accent-low: #ccf2ee;
-	--sl-color-accent: #0f766e;
-	--sl-color-accent-high: #0b4f4a;
-	--sl-color-white: #0e1116;
-	--sl-color-gray-1: #1e252e;
-	--sl-color-gray-2: #2b3440;
-	--sl-color-gray-3: #4b5563;
-	--sl-color-gray-4: #9aa3ae;
-	--sl-color-gray-5: #d7dce2;
-	--sl-color-gray-6: #eef1f4;
-	--sl-color-gray-7: #f6f7f9;
-	--sl-color-black: #ffffff;
+	--sf-bg: #f3f3f1;
+	--sf-surface: #ffffff;
+	--sf-surface-2: #fafaf8;
+	--sf-card: #ffffff;
+	--sf-line: #e2e2de;
+	--sf-line-2: #ededea;
+	--sf-chip-bg: #f1f1ef;
+	--sf-seg: #ffffff;
+	--sf-dash: #cfcfca;
+	--sf-ink: #1c1c1e;
+	--sf-ink-2: #4a4a4a;
+	--sf-muted: #636363;
+	--sf-link: #1d4ed8;
+	--sf-link-hover: #1e3a8a;
+	--sf-btn: #ffffff;
+	--sf-btn-line: #d4d4cf;
+	--sf-primary: #1c1c1e;
+	--sf-on-primary: #ffffff;
+	--sf-claude-bg: #e0e9ff;
+	--sf-claude: #1d4ed8;
+	--sf-done-bg: #dcfce7;
+	--sf-done: #166534;
+	--sf-you-bg: #ffedd5;
+	--sf-you: #9a3412;
+	--sf-ok: #15803d;
+	--sf-select: #eef3ff;
+	--sf-select-line: #6085e7;
+	--sf-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.14);
 
-	--sl-color-blue-low: #ccf2ee;
-	--sl-color-blue: #0f766e;
-	--sl-color-blue-high: #0b4f4a;
+	--sl-color-white: var(--sf-ink);
+	--sl-color-gray-1: #2c2c2e;
+	--sl-color-gray-2: var(--sf-ink-2);
+	--sl-color-gray-3: var(--sf-muted);
+	--sl-color-gray-4: #a3a3a0;
+	--sl-color-gray-5: var(--sf-line);
+	--sl-color-gray-6: var(--sf-chip-bg);
+	--sl-color-gray-7: var(--sf-surface-2);
+	--sl-color-black: var(--sf-surface);
+
+	--sl-color-accent-low: var(--sf-claude-bg);
+	--sl-color-accent: var(--sf-link);
+	--sl-color-accent-high: var(--sf-link-hover);
+	--sl-color-blue-low: var(--sf-claude-bg);
+	--sl-color-blue: var(--sf-link);
+	--sl-color-blue-high: var(--sf-link-hover);
+	--sl-color-green-low: var(--sf-done-bg);
+	--sl-color-green: var(--sf-ok);
+	--sl-color-green-high: var(--sf-done);
+	--sl-color-orange-low: var(--sf-you-bg);
+	--sl-color-orange: #c2410c;
+	--sl-color-orange-high: var(--sf-you);
+}
+
+/* The wordmark is lowercase JetBrains Mono 600, as in the design system's header. */
+.site-title {
+	font-family: var(--sl-font-mono);
+	font-weight: 600;
+	font-size: 1.0625rem;
+	letter-spacing: -0.01em;
+	gap: 0.5rem;
+	color: var(--sf-ink);
+}
+.site-title img {
+	height: 1.5rem;
+	width: auto;
+}
+
+/* The current page in the sidebar is a selected row: `select` ground, 1px `select-line` inset, `ink` text. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+	background: var(--sf-select);
+	color: var(--sf-ink);
+	box-shadow: inset 0 0 0 1px var(--sf-select-line);
+}
+
+:focus-visible {
+	outline: 2px solid var(--sf-link);
+	outline-offset: 2px;
 }

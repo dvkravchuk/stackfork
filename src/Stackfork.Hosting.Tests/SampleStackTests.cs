@@ -36,6 +36,28 @@ public class SampleStackTests
         Assert.Equal("", api["Quotes__ApiKey"]);
         Assert.Contains(Resource(builder, "api").Annotations.OfType<ResourceCommandAnnotation>(), c => c.Name == "switch-quotes");
         Assert.Contains(Resource(builder, "api").Annotations.OfType<ResourceCommandAnnotation>(), c => c.Name == "switch-log-level");
+        Assert.Contains(Resource(builder, "api").Annotations.OfType<ResourceCommandAnnotation>(), c => c.Name == "switch-redis");
+
+        // Main: the host port from "ports", the port inside the container from "containerPorts".
+        var redis = Assert.IsType<ContainerResource>(Resource(builder, "redis-container"));
+        Assert.Equal("redis", redis.Annotations.OfType<ContainerImageAnnotation>().Single().Image);
+        Assert.Equal("7", redis.Annotations.OfType<ContainerImageAnnotation>().Single().Tag);
+        Assert.Equal(6381, Endpoint(builder, "redis-container", "tcp").Port);
+        Assert.Equal(6379, Endpoint(builder, "redis-container", "tcp").TargetPort);
+    }
+
+    [Fact]
+    public async Task ContainerTarget()
+    {
+        var file = TargetsFile("""{ "api": { "redis": "container" } }""");
+        await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Sample_Stack_AppHost>(
+            ["--Workspace:Contract=3", "--Workspace:Name=101-demo",
+             $"--Workspace:ReposRoot={Path.Combine(SamplesDir, "repos")}", "--Workspace:PortStart=30000", $"--Workspace:Targets={file}"]);
+
+        Assert.Contains("redis-container", (await Env(builder, "api"))["Redis__ConnectionString"]);
+        // A workspace moves only the host port into its window; the container still listens on its own port.
+        Assert.Null(Endpoint(builder, "redis-container", "tcp").Port);
+        Assert.Equal(6379, Endpoint(builder, "redis-container", "tcp").TargetPort);
     }
 
     [Fact]

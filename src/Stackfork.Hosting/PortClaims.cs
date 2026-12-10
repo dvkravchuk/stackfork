@@ -196,6 +196,10 @@ internal static class PortClaims
         {
             return false;
         }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return true;
+        }
     }
 
     // Connect, not bind: a listener on *:<port> (macOS AirPlay on 5000) may not stop a bind on 127.0.0.1.

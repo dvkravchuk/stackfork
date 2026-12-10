@@ -51,6 +51,7 @@ declare module 'claude-code' {
       rowOpen: RowOpen | null
       isAdding: boolean
       hasChrome: boolean
+      hasSessions: boolean
     }
   }
 }

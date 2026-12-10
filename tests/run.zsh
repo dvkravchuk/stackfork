@@ -317,7 +317,7 @@ rm -rf $T/pkg $T/npm-bin && mkdir -p $T/pkg $T/npm-bin
 PKG_CLI=$T/pkg/package/dist/cli.js
 for n in stackfork sfk; do ln -s $PKG_CLI $T/npm-bin/$n; done
 t "the packed dist/cli.js is executable" '[[ -x $PKG_CLI ]]'
-t "the package ships the stackfork skill and its script" '[[ -f $T/pkg/package/skills/stackfork/SKILL.md && -x $T/pkg/package/skills/stackfork/scripts/resource_state.py ]]'
+t "the package ships the stackfork skill and its script, and the stackfork-init skill" '[[ -f $T/pkg/package/skills/stackfork/SKILL.md && -x $T/pkg/package/skills/stackfork/scripts/resource_state.py && -f $T/pkg/package/skills/stackfork-init/SKILL.md && -f $T/pkg/package/skills/stackfork-init/references/repos.md ]]'
 RS=$REPO/cli/skills/stackfork/scripts/resource_state.py
 { print 'Finding AppHosts...'; cat $FIX/describe.json } > $TMP/describe.out
 OUT=$(python3 $RS $TMP/describe.out)
@@ -439,13 +439,20 @@ cat > $S/services.jsonc <<'EOF'
   "gone": { "command": "sfk-test-missing" },
   "noexec": { "command": "sfk-test-noexec" },
   "script": { "command": "./run.sh" },
-  "admin": { "project": "api/admin.csproj" }
+  "admin": { "project": "api/admin.csproj" },
+  "cache": { "image": "redis:7", "containerPorts": { "tcp": 6379 } }
 } }
 EOF
 dh doctor --only machine --stack sample --json
 TJ=$(data)
+cp $TESTS/fixtures/aspire-doctor.json $CTL/aspire-doctor.json
+dh doctor --only machine --stack sample --json
+CJ=$(data)
+rm $CTL/aspire-doctor.json
 dh doctor --only machine --stack sample
 rm $S/services.jsonc $STUBS/sfk-test-tool $STUBS/sfk-test-broken $STUBS/sfk-test-noexec
+t "doctor: a stack with a container gets aspire doctor's container runtime row, a warning at most; no tool row for it" \
+  'jq -e "([.checks[] | select(.name == \"aspire-docker\") | [.status, .detail]] == [[\"warn\", \"Docker: installed but not running (Start Docker daemon)\"]]) and (.checks | all(.name != \"docker\" and .name != \"redis:7\"))" <<< $CJ >/dev/null'
 t "doctor --json: neededBy lists the AppHost, then each services.jsonc entry in its order, then stack.jsonc tools" \
   'jq -e "(.checks[] | select(.name == \"dotnet\") | .neededBy == [{kind: \"apphost\", stack: \"sample\"}, {kind: \"service\", name: \"api\", stack: \"sample\"}, {kind: \"service\", name: \"admin\", stack: \"sample\"}]) and (.checks[] | select(.name == \"yarn\") | .neededBy == [{kind: \"service\", name: \"web\", stack: \"sample\"}, {kind: \"tools\", stack: \"sample\"}])" <<< $TJ >/dev/null'
 t "doctor --json: a services.jsonc command is a tool row; a path is not" \
@@ -692,7 +699,7 @@ t "<id>.code-workspace lists the workspace root and repos/<Folder>" \
 t "new writes no CLAUDE.md (there is no workspace template)" '[[ ! -e $WS/CLAUDE.md ]]'
 ASPIRE_DENY=(mcp__aspire__{list_resources,list_console_logs,list_structured_logs,list_traces,list_trace_structured_logs,execute_resource_command,select_apphost,list_apphosts})
 stack_deny() { local e; { for e in $(ls -A $S); do if [[ -d $S/$e ]]; then print -r -- "~/src/Sample.Stack/$e/**"; elif [[ $e != (stack|services|externals|secrets|personal|secrets.example).jsonc ]]; then print -r -- "~/src/Sample.Stack/$e"; fi; done } | LC_ALL=C sort | while read -r r; do print -r -- "Edit($r)"; print -r -- "Write($r)"; done }
-EXPECTED_DENY=$({ for d in "~/src/api" "~/src/quotes" "~/src/web"; do for tool in Edit Write; do print -r -- "$tool($d/**)"; done; done; stack_deny; for d in "~/.stackfork" "~/src/.workspaces/101-demo/.claude" "/$PKGDIR" "~/.claude/skills/stackfork"; do for tool in Edit Write; do print -r -- "$tool($d/**)"; done; done; print -r -- "Read(~/src/Sample.Stack/secrets.jsonc)"; print -r -- "Read(~/.stackfork/ui/**)"; for b in sfk stackfork; do for c in "stacks add" "stacks rm" "modules enable" "modules disable" "settings set" ui; do print -r -- "Bash($b $c:*)"; print -r -- "Bash($b -* $c*)"; done; done; for tool in $ASPIRE_DENY; do print $tool; done } | jq -R . | jq -sc .)
+EXPECTED_DENY=$({ for d in "~/src/api" "~/src/quotes" "~/src/web"; do for tool in Edit Write; do print -r -- "$tool($d/**)"; done; done; stack_deny; for d in "~/.stackfork" "~/src/.workspaces/101-demo/.claude" "/$PKGDIR" "~/.claude/skills/stackfork" "~/.claude/skills/stackfork-init"; do for tool in Edit Write; do print -r -- "$tool($d/**)"; done; done; print -r -- "Read(~/src/Sample.Stack/secrets.jsonc)"; print -r -- "Read(~/.stackfork/ui/**)"; for b in sfk stackfork; do for c in "stacks add" "stacks rm" "modules enable" "modules disable" "settings set" ui; do print -r -- "Bash($b $c:*)"; print -r -- "Bash($b -* $c*)"; done; done; for tool in $ASPIRE_DENY; do print $tool; done } | jq -R . | jq -sc .)
 t "settings.local.json denies Edit/Write on main checkouts, the stack but its six core files, the hub, the workspace's .claude, the package and the skill links; Read on secrets.jsonc and the UI token; the human-only commands; and the Aspire MCP's 8 stack tools" '[[ $(jq -c .permissions.deny $WS/.claude/settings.local.json) == $EXPECTED_DENY ]] && ! jq -r ".permissions.deny[]" $WS/.claude/settings.local.json | grep -q "stack.jsonc"'
 t "settings.local.json hooks: exec form (command + args), absolute node and dist/cli.js, no npm shim; require-branch, block-main-checkout on Bash, PowerShell, Monitor and run_in_terminal, session-start" \
   '[[ $(jq -c .hooks $WS/.claude/settings.local.json) == $(jq -nc --arg e $NODE --arg c $CLI "{PreToolUse: [{matcher: \"Edit|Write|MultiEdit|NotebookEdit\", hooks: [{type: \"command\", command: \$e, args: [\$c, \"hook\", \"require-branch\"]}]}, {matcher: \"Bash|PowerShell|Monitor|mcp__terminal__run_in_terminal\", hooks: [{type: \"command\", command: \$e, args: [\$c, \"hook\", \"block-main-checkout\"]}]}], SessionStart: [{hooks: [{type: \"command\", command: \$e, args: [\$c, \"hook\", \"session-start\"]}]}]}") ]]'
@@ -1846,9 +1853,27 @@ dc doctor
 rm $S/services.jsonc
 t "doctor runs the check: its errors are FAIL lines" 'has "^FAIL  check: $S/services.jsonc: services.ui.yarn starts with \"nope\""'
 t "doctor: Stackfork.Hosting's major.minor matches the CLI's" 'has "^ok    Stackfork.Hosting 0.1.0 \(stackfork 0.1.0\)$"'
+print -r -- '{ "services": { "a": { "npm": "nope/a" }, "b": { "python": "nope/b.py" }, "c": { "dockerfile": "nope/Dockerfile" }, "d": { "command": "cargo", "cwd": "nope" }, "e": { "image": "redis:7" }, "f": { "npm": "api" } } }' > $S/services.jsonc
+dc check
+rm $S/services.jsonc
+t "check: npm, python, dockerfile and cwd paths start with a repos[].folder too; an image is no path" \
+  '[[ $RC == 1 ]] && has "services\.a\.npm starts with \"nope\"" && has "services\.b\.python starts with \"nope\"" && has "services\.c\.dockerfile starts with \"nope\"" && has "services\.d\.cwd starts with \"nope\"" && ! grep -q "services\.[ef]\." <<< $OUT'
 dc check 102
 t "check <id> checks the workspace's snapshot" '[[ $RC == 0 && $(tail -n 1 $LOG/dotnet.log | cut -d"|" -f1) == "run --file $H/.stackfork/check/sample/check.cs -- $H/.stackfork/run/102/Sample.Stack.AppHost" ]] && has "^102: no errors$"'
 t "check <id> passes the workspace's targets.json" '[[ $(lastlog check-targets) == $WS1/targets.json ]]'
+NEW=$R/New.Stack
+mkdir -p $NEW && jq -n '{name: "New.Stack", repos: [{folder: "api", base: "main"}]}' > $NEW/stack.jsonc && print '{}' > $NEW/externals.jsonc
+cp $CF $TMP/config.before
+dc check --stack $NEW
+t "check --stack takes a stack folder nobody registered, and registers nothing" \
+  '[[ $RC == 0 ]] && has "^main: no errors$" && [[ $(tail -n 1 $LOG/dotnet.log | cut -d"|" -f1) == "run --file $H/.stackfork/check/new.stack/check.cs -- "* ]] && cmp -s $CF $TMP/config.before'
+dc doctor --only stack --stack $NEW
+t "doctor --only stack --stack takes it too, and checks only that stack" '! herr "no stack" && has "^(ok    |FAIL  )check: " && ! has "Sample.Stack" && cmp -s $CF $TMP/config.before'
+dh check --stack $T/nowhere
+t "check --stack of a folder without stack.jsonc is still no-stack" '[[ $RC == 1 ]] && herr "no stack .$T/nowhere."'
+dh ext --stack $NEW
+t "other commands still take registered stacks only" '[[ $RC == 1 ]] && herr "no stack .$NEW."'
+rm -rf $NEW
 dc check 999 --json
 t "check of a workspace without a snapshot: not-found" 'err 1 not-found'
 touch $CTL/check.fail
@@ -2672,6 +2697,8 @@ t "stacks add registers the stack in config.json and keeps the default" \
 t "stacks add links the stack's skills into ~/.claude/skills" \
   '[[ -L $H/.claude/skills/other-skill && $(readlink $H/.claude/skills/other-skill) == $O2/skills/other-skill ]] && has "^skill $H/.claude/skills/other-skill -> $O2/skills/other-skill$"'
 t "stacks add also links the package's own stackfork skill" '[[ -L $H/.claude/skills/stackfork && $(readlink $H/.claude/skills/stackfork) == $PKGDIR/skills/stackfork ]]'
+t "stacks add links the package's stackfork-init skill next to it" \
+  '[[ -L $H/.claude/skills/stackfork-init && $(readlink $H/.claude/skills/stackfork-init) == $PKGDIR/skills/stackfork-init ]] && has "^skill $H/.claude/skills/stackfork-init -> $PKGDIR/skills/stackfork-init$"'
 dh stacks add $O2 --name other
 t "stacks add again relinks and changes nothing else" '[[ $RC == 0 && -L $H/.claude/skills/other-skill && $(jq -c ".stacks | keys" $CF) == "[\"other\",\"sample\"]" ]]'
 mkdir -p $TMP/my-skill && rm $H/.claude/skills/other-skill && ln -s $TMP/my-skill $H/.claude/skills/other-skill

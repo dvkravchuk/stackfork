@@ -1,0 +1,13 @@
+{
+  "name": "stackfork",
+  "description": "stackfork for coding agents: the sfk skills, and the stackfork band for Claude Code",
+  "owner": { "name": "stackfork", "url": "https://github.com/dvkravchuk/stackfork" },
+  "plugins": [
+    {
+      "name": "stackfork",
+      "source": "./integrations/claude-code",
+      "description": "Skills that drive the sfk CLI, and a band above the prompt to create, open and switch workspaces",
+      "category": "development"
+    }
+  ]
+}

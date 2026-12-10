@@ -10,8 +10,8 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'stackfork',
-			description: 'Fork your .NET Aspire stack for every task: its own git worktrees, its own ports.',
-			logo: { src: './src/assets/logo.svg' },
+			description: 'An AI-native development environment: your whole multi-repo stack, run locally on Aspire, forked per task and in the hands of your coding agent.',
+			logo: { light: './public/logo.svg', dark: './public/logo-dark.svg' },
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/dvkravchuk/stackfork' }],
 			editLink: { baseUrl: 'https://github.com/dvkravchuk/stackfork/edit/main/docs/' },
 			customCss: ['./src/styles/theme.css'],
@@ -22,7 +22,7 @@ export default defineConfig({
 					tag: 'link',
 					attrs: {
 						rel: 'stylesheet',
-						href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap',
+						href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap',
 					},
 				},
 			],
@@ -33,6 +33,8 @@ export default defineConfig({
 						{ label: 'Install', slug: 'docs/install' },
 						{ label: 'Configure a stack', slug: 'docs/configure' },
 						{ label: 'Run it', slug: 'docs/run' },
+						{ label: 'Languages', slug: 'docs/languages' },
+						{ label: 'Agents', slug: 'docs/agents' },
 					],
 				},
 			],

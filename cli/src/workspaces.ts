@@ -4,7 +4,7 @@ import { claudeSessions, openClaude, repointHooks, writeClaudeSettings } from '.
 import { isOn, moduleNamed, needModule } from './modules.js';
 import {
   apps, appHostsDir, configFile, portClaims, Fail, hub, fail, interrupted, isId, loadWs, machine, mainCheckout, nameEq, nameKey, Opts, P, portStartOf, ports, readRegistry, registry, reserve, runDir,
-  safeId, selection, services, snapshotSkip, entryStack, loadedStacks, stackDef, stackNamed, stackOfWs, stacks, state, useStack, win, workspacesAt, wsAt, wss,
+  repoPathKeys, safeId, selection, services, snapshotSkip, entryStack, loadedStacks, stackDef, stackNamed, stackOfWs, stacks, state, useStack, win, workspacesAt, wsAt, wss,
   type App, type Repo, type Result, type Running, type Stack, type Ws,
 } from './core.js';
 import { child, localSettings, toolChecks } from './ext.js';
@@ -669,7 +669,7 @@ export function resourcesJson(raw: JsonObject[], id: string): JsonObject[] {
         startedAt: opt(r.startTimestamp) ?? null,
         urls: objs(r.urls).map((u) => ({ name: text(u.name), url: text(u.url) })),
         targets: Object.fromEntries([...kv].filter(([k]) => k.startsWith('target.')).map(([k, v]) => [k.slice('target.'.length), v])),
-        repo: (opt(s?.project) ?? opt(s?.yarn))?.split(/[\\/]/)[0] ?? null,
+        repo: repoPathKeys.map((k) => opt(s?.[k])).find((p) => p !== undefined)?.split(/[\\/]/)[0] ?? null,
         healthPath: opt(s?.health) ?? null,
         otel: s?.otel === true,
         sharedPorts: s?.sharedPorts === true,
@@ -1074,7 +1074,7 @@ async function live(dir: string): Promise<boolean> {
 const submoduleCheck = 'git log --oneline -1 HEAD --branches --not --remotes; git stash list';
 
 // rm deletes ignored paths with these names in a worktree without asking; anything else stops it without --force.
-const generic = ['node_modules', 'bin', 'obj', 'packages', 'vendor', '.venv', '.angular', 'dist', 'bundle', 'types',
+const generic = ['node_modules', 'bin', 'obj', 'packages', 'vendor', '.venv', '__pycache__', '.angular', 'dist', 'target', 'bundle', 'types',
   'TestResults', 'coverage', 'logs', '.aspire', '.vs', '.idea', '.vscode', '*.user', '*.log', '.DS_Store', '.tags', '.tags.tmp'];
 
 function patterns(names: string[]): RegExp[] {

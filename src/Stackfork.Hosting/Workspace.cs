@@ -52,7 +52,8 @@ internal static class Workspace
                     ? workspace.PortStart + offset
                     : null;
                 endpoint.Port = port;
-                endpoint.TargetPort = port;
+                // A container keeps the port it listens on inside; only its host port moves into the window.
+                if (!resource.IsContainer()) endpoint.TargetPort = port;
             }
         }
     }

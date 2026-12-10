@@ -1,0 +1,397 @@
+---
+// The hero diagram: the agent on the left, stackfork in the middle, a forked workspace on the right.
+// Drawn twice, wide for desktop and tall for phones; the landing shows one of them.
+interface Props {
+	layout: 'wide' | 'tall';
+	others: string[];
+}
+const { layout, others } = Astro.props;
+const wide = layout === 'wide';
+
+const W = wide ? 1140 : 360;
+const H = wide ? 466 : 708;
+
+const panel = wide ? { x: 580, y: 56, w: 540, head: 48, row: 66 } : { x: 0, y: 228, w: 350, head: 44, row: 86 };
+const rowsTop = panel.y + panel.head;
+const panelH = panel.head + panel.row * 5 + (wide ? 12 : 4);
+const ghost = wide ? { x: 600, y: 24 } : { x: 10, y: 200 };
+
+const hub = wide ? { x: 306, y: 199, w: 196, h: 140 } : { x: 50, y: 96, w: 260, h: 84 };
+const claude = wide ? { x: 0, y: 159, w: 240, h: 76 } : { x: 0, y: 0, w: 112, h: 64 };
+const codex = wide ? { x: 0, y: 247, w: 240, h: 60 } : { x: 124, y: 0, w: 112, h: 64 };
+const webui = wide ? { x: 0, y: 319, w: 240, h: 60 } : { x: 248, y: 0, w: 112, h: 64 };
+
+const rows = [
+	{ kind: 'worktrees', title: 'Worktrees', sub: 'every repo, per task' },
+	{ kind: 'services', title: 'Services', sub: 'start, stop, health, URLs' },
+	{ kind: 'targets', title: 'Targets', sub: 'local, dev or stage' },
+	{ kind: 'env', title: 'Secrets & env vars', sub: 'per environment' },
+	{ kind: 'obs', title: 'Logs & traces', sub: 'sized for the agent’s context' },
+].map((r, i) => {
+	const y0 = rowsTop + i * panel.row;
+	return wide
+		? { ...r, i, y0, tx: panel.x + 20, ty: y0 + 29, sy: y0 + 47, vx: panel.x + 210, cy: y0 + 33 }
+		: { ...r, i, y0, tx: panel.x + 16, ty: y0 + 26, sy: y0 + 44, vx: panel.x + 16, cy: y0 + 66 };
+});
+
+const links = wide
+	? rows.map((r, i) => {
+			const y0 = 229 + i * 20;
+			const x0 = hub.x + hub.w;
+			const x1 = panel.x;
+			const mx = (x0 + x1) / 2;
+			return { d: `M${x0} ${y0}C${mx} ${y0} ${mx} ${r.cy} ${x1} ${r.cy}`, end: [x1, r.cy] };
+		})
+	: [{ d: `M180 ${hub.y + hub.h}V${panel.y}`, end: [180, panel.y] }];
+
+const agentLinks = wide
+	? [
+			{ d: `M240 197C273 197 273 239 306 239`, dashed: false },
+			{ d: `M240 277C273 277 273 269 306 269`, dashed: true },
+			{ d: `M240 349C273 349 273 299 306 299`, dashed: false },
+		]
+	: [
+			{ d: `M56 64C56 84 180 76 180 96`, dashed: false },
+			{ d: `M180 64V96`, dashed: true },
+			{ d: `M304 64C304 84 180 76 180 96`, dashed: false },
+		];
+
+const chips = [
+	{ name: 'api', w: 56 },
+	{ name: 'quotes', w: 78 },
+	{ name: 'web', w: 56 },
+];
+const segs = [
+	{ name: 'local', w: 46 },
+	{ name: 'dev', w: 38 },
+	{ name: 'stage', w: 50 },
+];
+// One 6 s loop, in SMIL so the README's <img> copies animate too. At t=0 every element sits in its static
+// design state, so a viewer that shows a still (or reduced motion) sees the whole picture.
+const LOOP = 6;
+const kt = (...t: number[]) => t.map((x) => +(x / LOOP).toFixed(4)).join(';');
+const pulse = (d: string, t0: number, t1: number) => ({ d, keyTimes: kt(0, t0, t1, LOOP), opT: kt(0, t0, t0 + 0.12, t1 - 0.12, t1, LOOP) });
+const pulses = [
+	...agentLinks.map((l, i) => pulse(l.d, 0.3 + i * 0.25, 1.4 + i * 0.25)),
+	...links.map((l, i) => pulse(l.d, 1.9 + i * 0.15, 3.0 + i * 0.15)),
+];
+// The Claude mark, unmodified from https://claude.ai/favicon.svg (248×248, fill #D97757).
+const claudeMark = 'M52.4285 162.873L98.7844 136.879L99.5485 134.602L98.7844 133.334H96.4921L88.7237 132.862L62.2346 132.153L39.3113 131.207L17.0249 130.026L11.4214 128.844L6.2 121.873L6.7094 118.447L11.4214 115.257L18.171 115.847L33.0711 116.911L55.485 118.447L71.6586 119.392L95.728 121.873H99.5485L100.058 120.337L98.7844 119.392L97.7656 118.447L74.5877 102.732L49.4995 86.1905L36.3823 76.62L29.3779 71.7757L25.8121 67.2858L24.2839 57.3608L30.6515 50.2716L39.3113 50.8623L41.4763 51.4531L50.2636 58.1879L68.9842 72.7209L93.4357 90.6804L97.0015 93.6343L98.4374 92.6652L98.6571 91.9801L97.0015 89.2625L83.757 65.2772L69.621 40.8192L63.2534 30.6579L61.5978 24.632C60.9565 22.1032 60.579 20.0111 60.579 17.4246L67.8381 7.49965L71.9133 6.19995L81.7193 7.49965L85.7946 11.0443L91.9074 24.9865L101.714 46.8451L116.996 76.62L121.453 85.4816L123.873 93.6343L124.764 96.1155H126.292V94.6976L127.566 77.9197L129.858 57.3608L132.15 30.8942L132.915 23.4505L136.608 14.4708L143.994 9.62643L149.725 12.344L154.437 19.0788L153.8 23.4505L150.998 41.6463L145.522 70.1215L141.957 89.2625H143.994L146.414 86.7813L156.093 74.0206L172.266 53.698L179.398 45.6635L187.803 36.802L193.152 32.5484H203.34L210.726 43.6549L207.415 55.1159L196.972 68.3492L188.312 79.5739L175.896 96.2095L168.191 109.585L168.882 110.689L170.738 110.53L198.755 104.504L213.91 101.787L231.994 98.7149L240.144 102.496L241.036 106.395L237.852 114.311L218.495 119.037L195.826 123.645L162.07 131.592L161.696 131.893L162.137 132.547L177.36 133.925L183.855 134.279H199.774L229.447 136.524L237.215 141.605L241.8 147.867L241.036 152.711L229.065 158.737L213.019 154.956L175.45 145.977L162.587 142.787H160.805V143.85L171.502 154.366L191.242 172.089L215.82 195.011L217.094 200.682L213.91 205.172L210.599 204.699L188.949 188.394L180.544 181.069L161.696 165.118H160.422V166.772L164.752 173.152L187.803 207.771L188.949 218.405L187.294 221.832L181.308 223.959L174.813 222.777L161.187 203.754L147.305 182.486L136.098 163.345L134.745 164.2L128.075 235.42L125.019 239.082L117.887 241.8L111.902 237.31L108.718 229.984L111.902 215.452L115.722 196.547L118.779 181.541L121.58 162.873L123.291 156.636L123.14 156.219L121.773 156.449L107.699 175.752L86.304 204.699L69.3663 222.777L65.291 224.431L58.2867 220.768L58.9235 214.27L62.8713 208.48L86.304 178.705L100.44 160.155L109.551 149.507L109.462 147.967L108.959 147.924L46.6977 188.512L35.6182 189.93L30.7788 185.44L31.4156 178.115L33.7079 175.752L52.4285 162.873Z';
+const mark = 'M15.2 10.4C14.4 9.5 13.1 9 11.4 9 9.1 9 7.5 10.3 7.5 12.2c0 4.1 7.9 2.9 7.9 7.4 0 2.1-1.7 3.4-4.1 3.4-1.9 0-3.4-.6-4.3-1.6M24.6 9H19.2v14M19.2 16h4.6';
+const mk = wide ? 30 : 28;
+---
+
+<svg
+	class:list={['sf-diagram', layout]}
+	viewBox={`0 0 ${W} ${H}`}
+	role="img"
+	aria-labelledby={`dg-${layout}-t dg-${layout}-d`}
+	xmlns="http://www.w3.org/2000/svg"
+>
+	<title id={`dg-${layout}-t`}>How stackfork connects your coding agent and its web UI to your stack</title>
+	<desc id={`dg-${layout}-d`}>
+		Claude Code, other coding agents with a shell ({others.join(', ')}) and the web UI (sfk ui) drive stackfork. stackfork gives each task a workspace with a worktree of every
+		repo and its own ports, and lets the agent control its services, switch each dependency between local, dev and
+		stage, read secrets and env vars per environment, and read logs and traces.
+	</desc>
+
+	{agentLinks.map((l) => <path class:list={['wire', { dashed: l.dashed }]} d={l.d} />)}
+	{links.map((l) => <path class="wire" d={l.d} />)}
+	{
+		pulses.map((p) => (
+			<circle class="pulse" r="3" opacity="0">
+				<animateMotion path={p.d} dur={`${LOOP}s`} repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes={p.keyTimes} />
+				<animate attributeName="opacity" dur={`${LOOP}s`} repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes={p.opT} />
+			</circle>
+		))
+	}
+
+	<g>
+		<rect class="card" x={claude.x + 0.5} y={claude.y + 0.5} width={claude.w - 1} height={claude.h - 1} rx="10" />
+		{wide && <rect class="chip" x={claude.x + 14} y={claude.y + (claude.h - 36) / 2} width="36" height="36" rx="8" />}
+		<g transform={wide ? `translate(${claude.x + 20} ${claude.y + (claude.h - 24) / 2}) scale(${24 / 248})` : `translate(${claude.x + 12} ${claude.y + 37}) scale(${13 / 248})`}>
+			<path fill="#D97757" d={claudeMark} />
+		</g>
+		<text class="sans ink b" x={claude.x + (wide ? 62 : 12)} y={claude.y + claude.h / 2 - 3} font-size={wide ? 15 : 13}>Claude Code</text>
+		<text class="sans muted" x={claude.x + (wide ? 62 : 30)} y={claude.y + claude.h / 2 + 15} font-size={wide ? 12 : 11.5}>
+			{wide ? 'skill, band, sessions' : 'first-class'}
+		</text>
+	</g>
+	<g>
+		<rect class="card-soft dashed" x={codex.x + 0.5} y={codex.y + 0.5} width={codex.w - 1} height={codex.h - 1} rx="10" />
+		<text class="sans ink-2 b" x={codex.x + (wide ? 16 : 12)} y={codex.y + codex.h / 2 - 3} font-size="13">Other agents</text>
+		<text class="sans muted" x={codex.x + (wide ? 16 : 12)} y={codex.y + codex.h / 2 + 15} font-size="11.5">
+			{wide ? [...others.slice(0, 3).map((a) => a.replace('GitHub ', '')), '…'].join(' · ') : 'with a shell'}
+		</text>
+	</g>
+	<g>
+		<rect class="card" x={webui.x + 0.5} y={webui.y + 0.5} width={webui.w - 1} height={webui.h - 1} rx="10" />
+		<path class="rule" d={`M${webui.x + 1} ${webui.y + 16}H${webui.x + webui.w - 1}`} />
+		{[0, 1, 2].map((k) => <circle class="dot" cx={webui.x + 12 + k * 8} cy={webui.y + 8.5} r="2.5" />)}
+		<text class="sans ink b" x={webui.x + (wide ? 16 : 12)} y={webui.y + 36} font-size="13">Web UI</text>
+		<text class="mono muted" x={webui.x + (wide ? 16 : 12)} y={webui.y + (wide ? 52 : 54)} font-size="11.5">{wide ? 'sfk ui · 127.0.0.1' : 'sfk ui'}</text>
+	</g>
+
+	<g>
+		<rect class="hub" x={hub.x} y={hub.y} width={hub.w} height={hub.h} rx="12" />
+		<g transform={`translate(${hub.x + 18} ${hub.y + 18}) scale(${mk / 32})`}>
+			<rect class="hub-mark" x="1" y="1" width="30" height="30" rx="8" />
+			<path class="hub-mark-ink" d={mark} stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+		</g>
+		<text class="mono on-primary b" x={hub.x + 18 + mk + 10} y={hub.y + 18 + mk / 2 + 6} font-size="17">stackfork</text>
+		{
+			wide ? (
+				<>
+					<text class="sans on-primary dim" x={hub.x + 18} y={hub.y + 82} font-size="12">sfk CLI + agent skill</text>
+					<text class="sans on-primary dim" x={hub.x + 18} y={hub.y + 101} font-size="12">one workspace = one Aspire</text>
+					<text class="sans on-primary dim" x={hub.x + 18} y={hub.y + 120} font-size="12">processes or containers</text>
+				</>
+			) : (
+				<text class="sans on-primary dim" x={hub.x + 18} y={hub.y + 68} font-size="11.5">one workspace = one Aspire</text>
+			)
+		}
+	</g>
+
+	<g>
+		<rect class="card-soft" x={ghost.x + 0.5} y={ghost.y + 0.5} width={panel.w - 1} height={panelH - 1} rx="12" />
+		<text class="mono muted" x={ghost.x + 16} y={ghost.y + 20} font-size="11.5">102-quote-cache</text>
+		{wide && <text class="mono muted" x={ghost.x + panel.w - 16} y={ghost.y + 20} font-size="11.5" text-anchor="end">ports 23100-23199</text>}
+
+		<rect class="card pop" x={panel.x + 0.5} y={panel.y + 0.5} width={panel.w - 1} height={panelH - 1} rx="12" />
+		<circle class="ok" cx={panel.x + 20} cy={panel.y + panel.head / 2} r="4">
+			<animate attributeName="opacity" dur="2s" repeatCount="indefinite" values="1;0.35;1" keyTimes="0;0.5;1" />
+		</circle>
+		<text class="mono ink b" x={panel.x + 32} y={panel.y + panel.head / 2 + 4.5} font-size="13.5">101-demo</text>
+		<text class="mono muted" x={panel.x + 112} y={panel.y + panel.head / 2 + 4.5} font-size="12">ports 23000-23099</text>
+		{wide && <text class="sans muted" x={panel.x + panel.w - 20} y={panel.y + panel.head / 2 + 4.5} font-size="12" text-anchor="end">running on Aspire</text>}
+		<path class="rule" d={`M${panel.x} ${rowsTop}H${panel.x + panel.w}`} />
+	</g>
+
+	{
+		rows.map((r) => (
+			<g>
+				{r.i > 0 && <path class="rule-2" d={`M${panel.x + 16} ${r.y0}H${panel.x + panel.w - 16}`} />}
+				<text class="sans ink b" x={r.tx} y={r.ty} font-size="14">{r.title}</text>
+				<text class="sans muted" x={r.tx} y={r.sy} font-size="12">{r.sub}</text>
+
+				{r.kind === 'worktrees' &&
+					chips.map((c, j) => {
+						const x = r.vx + chips.slice(0, j).reduce((a, b) => a + b.w + 8, 0);
+						return (
+							<g>
+								<rect class="chip" x={x} y={r.cy - 13} width={c.w} height="26" rx="6" />
+								<path class="glyph" d={`M${x + 11} ${r.cy - 6}V${r.cy + 6}M${x + 17} ${r.cy - 2}C${x + 17} ${r.cy + 2} ${x + 11} ${r.cy + 1} ${x + 11} ${r.cy + 5}`} />
+								<circle class="glyph" cx={x + 17} cy={r.cy - 4} r="2" />
+								<text class="mono ink-2" x={x + 24} y={r.cy + 4} font-size="12">{c.name}</text>
+							</g>
+						);
+					})}
+
+				{r.kind === 'services' && (
+					<g>
+						<circle class="ok" cx={r.vx + 4} cy={r.cy} r="4" />
+						<text class="mono ink-2" x={r.vx + 14} y={r.cy + 4} font-size="12">api :23011</text>
+						<circle class="ok" cx={r.vx + 104} cy={r.cy} r="4" />
+						<text class="mono ink-2" x={r.vx + 114} y={r.cy + 4} font-size="12">web :23000</text>
+						<circle class="idle" cx={r.vx + 204} cy={r.cy} r="3.4" />
+						<text class="mono muted" x={r.vx + 214} y={r.cy + 4} font-size="12">quotes</text>
+					</g>
+				)}
+
+				{r.kind === 'targets' && (
+					<g>
+						<text class="mono ink-2" x={r.vx} y={r.cy + 4} font-size="12">api → quotes</text>
+						<rect class="chip" x={r.vx + 98} y={r.cy - 14} width={segs.reduce((a, s) => a + s.w, 0) + 6} height="28" rx="7" />
+						{(() => {
+							const at = (j: number) => r.vx + 101 + segs.slice(0, j).reduce((a, b) => a + b.w, 0);
+							// dev until 3 s, slide to local, hold, slide back: the switch flips while a pulse reaches Targets.
+							const flip = kt(0, 3, 3.3, 5.7, LOOP);
+							return (
+								<rect class="claude-bg" x={at(1)} y={r.cy - 11} width={segs[1].w} height="22" rx="5">
+									<animate attributeName="x" dur={`${LOOP}s`} repeatCount="indefinite" values={`${at(1)};${at(1)};${at(0)};${at(0)};${at(1)}`} keyTimes={flip} />
+									<animate attributeName="width" dur={`${LOOP}s`} repeatCount="indefinite" values={`${segs[1].w};${segs[1].w};${segs[0].w};${segs[0].w};${segs[1].w}`} keyTimes={flip} />
+								</rect>
+							);
+						})()}
+						{segs.map((s, j) => {
+							const x = r.vx + 101 + segs.slice(0, j).reduce((a, b) => a + b.w, 0);
+							const on = s.name === 'dev';
+							const flips = s.name !== 'stage';
+							const show = on ? '1;1;0;0;1' : '0;0;1;1;0';
+							return (
+								<g>
+									<text class="sans muted" x={x + s.w / 2} y={r.cy + 4} font-size="12" text-anchor="middle" opacity={on ? 0 : 1}>
+										{s.name}
+										{flips && <animate attributeName="opacity" dur={`${LOOP}s`} repeatCount="indefinite" values={show.split(';').map((v) => 1 - +v).join(';')} keyTimes={kt(0, 3, 3.3, 5.7, LOOP)} />}
+									</text>
+									{flips && (
+										<text class="sans claude b" x={x + s.w / 2} y={r.cy + 4} font-size="12" text-anchor="middle" opacity={on ? 1 : 0}>
+											{s.name}
+											<animate attributeName="opacity" dur={`${LOOP}s`} repeatCount="indefinite" values={show} keyTimes={kt(0, 3, 3.3, 5.7, LOOP)} />
+										</text>
+									)}
+								</g>
+							);
+						})}
+					</g>
+				)}
+
+				{r.kind === 'env' && (
+					<g>
+						<rect class="chip" x={r.vx} y={r.cy - 13} width="122" height="26" rx="6" />
+						<text class="mono ink-2" x={r.vx + 10} y={r.cy + 4} font-size="12">sql-dev <tspan class="muted">••••••</tspan></text>
+						<rect class="chip" x={r.vx + 130} y={r.cy - 13} width="128" height="26" rx="6" />
+						<text class="mono ink-2" x={r.vx + 140} y={r.cy + 4} font-size="12">LOG_LEVEL=quiet</text>
+					</g>
+				)}
+
+				{r.kind === 'obs' && (
+					<g>
+						{[
+							{ cls: 'claude-fill', x: 0, y: -11, w: 140, t0: 2.4, t1: 3.6 },
+							{ cls: 'ok', x: 22, y: -2, w: 72, t0: 2.6, t1: 3.3 },
+							{ cls: 'you-fill', x: 98, y: 7, w: 36, t0: 3.3, t1: 3.6 },
+						].map((b) => (
+							<rect class={b.cls} x={r.vx + b.x} y={r.cy + b.y} width={b.w} height="6" rx="3">
+								<animate attributeName="width" dur={`${LOOP}s`} repeatCount="indefinite" values={`${b.w};${b.w};0;${b.w};${b.w}`} keyTimes={kt(0, b.t0 - 0.01, b.t0, b.t1, LOOP)} />
+							</rect>
+						))}
+						<text class="mono muted" x={r.vx + 156} y={r.cy + 4} font-size="12">GET /quote 42 ms</text>
+					</g>
+				)}
+			</g>
+		))
+	}
+
+	{links.map((l) => <circle class="node" cx={l.end[0]} cy={l.end[1]} r="3.5" />)}
+</svg>
+
+<script>
+	// SMIL ignores prefers-reduced-motion: hold every diagram on its first frame, which is the static design.
+	if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		document.querySelectorAll<SVGSVGElement>('svg.sf-diagram').forEach((s) => {
+			s.pauseAnimations();
+			s.setCurrentTime(0);
+		});
+	}
+</script>
+
+<style>
+	.sf-diagram {
+		display: block;
+		width: 100%;
+		height: auto;
+		overflow: visible;
+	}
+	.sans {
+		font-family: var(--sl-font);
+	}
+	.mono {
+		font-family: var(--sl-font-mono);
+	}
+	.b {
+		font-weight: 600;
+	}
+	.ink {
+		fill: var(--sf-ink);
+	}
+	.ink-2 {
+		fill: var(--sf-ink-2);
+	}
+	.muted {
+		fill: var(--sf-muted);
+	}
+	.on-primary {
+		fill: var(--sf-on-primary);
+	}
+	.dim {
+		opacity: 0.72;
+	}
+	.card {
+		fill: var(--sf-card);
+		stroke: var(--sf-line);
+	}
+	.card-soft {
+		fill: var(--sf-surface-2);
+		stroke: var(--sf-line);
+	}
+	.pop {
+		filter: drop-shadow(0 10px 24px rgb(0 0 0 / 0.12));
+	}
+	.dashed {
+		stroke-dasharray: 5 4;
+	}
+	.card-soft.dashed {
+		stroke: var(--sf-dash);
+	}
+	.chip {
+		fill: var(--sf-chip-bg);
+	}
+	.dot {
+		fill: var(--sf-dash);
+	}
+	.hub {
+		fill: var(--sf-primary);
+	}
+	.hub-mark {
+		fill: var(--sf-on-primary);
+	}
+	.hub-mark-ink {
+		stroke: var(--sf-primary);
+	}
+	.wire {
+		fill: none;
+		stroke: var(--sf-dash);
+		stroke-width: 1.5;
+	}
+	.wire.dashed {
+		stroke-dasharray: 5 5;
+	}
+	.node {
+		fill: var(--sf-bg);
+		stroke: var(--sf-muted);
+		stroke-width: 1.5;
+	}
+	.rule {
+		stroke: var(--sf-line);
+	}
+	.rule-2 {
+		stroke: var(--sf-line-2);
+	}
+	.glyph {
+		fill: none;
+		stroke: var(--sf-muted);
+		stroke-width: 1.4;
+		stroke-linecap: round;
+	}
+	.ok {
+		fill: var(--sf-ok);
+	}
+	.idle {
+		fill: none;
+		stroke: var(--sf-muted);
+		stroke-width: 1.5;
+	}
+	.claude-bg {
+		fill: var(--sf-claude-bg);
+	}
+	.claude {
+		fill: var(--sf-claude);
+	}
+	.pulse {
+		fill: var(--sf-claude);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.pulse {
+			display: none;
+		}
+	}
+	.claude-fill {
+		fill: var(--sf-claude);
+		opacity: 0.85;
+	}
+	.you-fill {
+		fill: var(--sf-you);
+		opacity: 0.85;
+	}
+</style>

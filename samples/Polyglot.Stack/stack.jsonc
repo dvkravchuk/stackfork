@@ -1,0 +1,21 @@
+{
+  "name": "Polyglot.Stack",
+  "root": "../repos",
+  "repos": [
+    { "folder": "shop-web", "base": "main", "copy": ["node_modules"] },
+    { "folder": "admin-web", "base": "main", "copy": ["node_modules"] },
+    { "folder": "gateway", "base": "main" },
+    { "folder": "orders-api", "base": "main" },
+    { "folder": "catalog-api", "base": "main" },
+    { "folder": "prices-api", "base": "main" },
+    { "folder": "quotes", "base": "main" }
+  ],
+
+  "hooks": [
+    {
+      "when": "quotes=local",
+      "up": "ns='{workspace}'; t=${TMPDIR:-/tmp}; [ \"${OS:-}\" = Windows_NT ] && t=${TMP:-$t}; d=\"$t/sample-stack/${ns:-main}\"; mkdir -p \"$d\"; [ -f \"$d/quote.txt\" ] || echo 'Simple is better than complex.' > \"$d/quote.txt\"",
+      "rm": "t=${TMPDIR:-/tmp}; [ \"${OS:-}\" = Windows_NT ] && t=${TMP:-$t}; rm -rf \"$t/sample-stack/{workspace}\""
+    }
+  ]
+}

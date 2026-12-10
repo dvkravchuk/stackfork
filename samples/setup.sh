@@ -5,7 +5,10 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1"
 root=$(cd "$1" && pwd)
-copied="Sample.Stack repos/api repos/quotes repos/web"
+stacks="Sample.Stack Polyglot.Stack"
+repos=$(cd "$here/repos" && ls)
+copied="$stacks"
+for repo in $repos; do copied="$copied repos/$repo"; done
 for path in $copied .origins; do
   [ -e "$root/$path" ] && { echo "$root/$path already exists" >&2; exit 1; }
 done
@@ -13,12 +16,15 @@ done
 mkdir -p "$root/repos" "$root/.origins"
 for path in $copied; do
   cp -R "$here/$path" "$root/$path"
-  find "$root/$path" \( -name bin -o -name obj -o -name .aspire -o -name node_modules \) -type d -prune -exec rm -rf {} +
+  find "$root/$path" \( -name bin -o -name obj -o -name .aspire -o -name node_modules -o -name .venv -o -name __pycache__ \
+    -o -name target -o -name dist -o -name .angular \) -type d -prune -exec rm -rf {} +
 done
 
-cp "$root/Sample.Stack/secrets.example.jsonc" "$root/Sample.Stack/secrets.jsonc"
+for stack in $stacks; do
+  cp "$root/$stack/secrets.example.jsonc" "$root/$stack/secrets.jsonc"
+done
 
-for repo in api quotes web; do
+for repo in $repos; do
   git -C "$root/repos/$repo" init -q -b main
   git -C "$root/repos/$repo" add -A
   git -C "$root/repos/$repo" -c user.name=sample -c user.email=sample@example.com commit -q -m "$repo"
@@ -27,4 +33,4 @@ for repo in api quotes web; do
   git -C "$root/repos/$repo" push -q -u origin main
 done
 
-echo "$root/Sample.Stack"
+for stack in $stacks; do echo "$root/$stack"; done

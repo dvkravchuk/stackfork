@@ -147,7 +147,7 @@ export function useStack(name: string): void {
   current = stackDef(name);
 }
 
-export const selection: { flag: string | undefined } = { flag: undefined };
+export const selection: { flag: string | undefined; folder?: boolean } = { flag: undefined };
 
 let machineJson: JsonObject | undefined;
 
@@ -189,9 +189,19 @@ export function humanOnly(what: string): void {
   if (process.env.CLAUDECODE) fail(`${what} is run by the human in a terminal of their own, not inside a Claude session`, 'human-only');
 }
 
+// The skills the package ships; `stacks add` links each one.
+export const packageSkills = ['stackfork', 'stackfork-init'];
+
 export function stacks(): Map<string, string> {
   const s = machine().stacks;
-  return new Map(Object.entries(isObj(s) ? s : {}).flatMap(([k, v]): [string, string][] => (typeof v === 'string' ? [[k, path.resolve(expand(v))]] : [])));
+  const all = new Map(Object.entries(isObj(s) ? s : {}).flatMap(([k, v]): [string, string][] => (typeof v === 'string' ? [[k, path.resolve(expand(v))]] : [])));
+  // check and doctor also take a stack folder nobody registered yet, under its folder's name, for this run only.
+  if (selection.folder && selection.flag !== undefined) {
+    const dir = path.resolve(expand(selection.flag));
+    const name = path.basename(dir).toLowerCase();
+    if (!all.has(name) && ![...all.values()].some((d) => samePath(d, dir)) && isFile(path.join(dir, 'stack.jsonc'))) all.set(name, dir);
+  }
+  return all;
 }
 
 export function defaultStack(): string {
@@ -359,6 +369,12 @@ export function loadStack(name: string, dir: string): StackConfig {
     mainAppHost: appHostGenerated ? path.join(appHostsDir, name, 'AppHost') : path.join(dir, appHostRel),
   };
 }
+
+// The services.jsonc keys whose value is a path that starts with a repos[].folder.
+export const repoPathKeys = ['project', 'yarn', 'npm', 'python', 'dockerfile', 'cwd'];
+
+export const usesContainers = (s: StackConfig): boolean =>
+  Object.values(services(s)).some((v) => isObj(v) && (typeof v.image === 'string' || typeof v.dockerfile === 'string'));
 
 export function services(s: StackConfig): JsonObject {
   const file = path.join(s.stackDir, 'services.jsonc');

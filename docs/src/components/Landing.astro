@@ -1,290 +1,787 @@
 ---
+import Diagram from './Diagram.astro';
+
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const install = `${base}/docs/install/`;
+const configure = `${base}/docs/configure/`;
+const run = `${base}/docs/run/`;
 const repo = 'https://github.com/dvkravchuk/stackfork';
+
+const otherAgents = ['Codex', 'GitHub Copilot', 'Cursor', 'Gemini CLI'];
+const agents = `${base}/docs/agents/`;
+// Official marks, unmodified, in docs/public/brands/; monochrome ones follow the theme. Sources:
+// claude.svg: https://claude.ai/favicon.svg
+// openai-blossom-*.svg: https://cdn.openai.com/brand/openai-logos.zip (from https://openai.com/brand/)
+// github-copilot-octicon-16.svg: https://github.com/primer/octicons icons/copilot-16.svg (MIT, Copyright (c) GitHub Inc.)
+// cursor-cube-*.svg: CUBE_2D_LIGHT/DARK.svg in the asset zip on https://cursor.com/brand
+// gemini-sparkle.svg: https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg
+const agentIcons: Record<string, { src?: string; lt?: string; dk?: string; mask?: string; cls?: string }> = {
+	Codex: { lt: 'openai-blossom-black.svg', dk: 'openai-blossom-white.svg', cls: 'padded' },
+	'GitHub Copilot': { mask: 'github-copilot-octicon-16.svg' },
+	Cursor: { lt: 'cursor-cube-light.svg', dk: 'cursor-cube-dark.svg' },
+	'Gemini CLI': { src: 'gemini-sparkle.svg' },
+};
+
+const edges = [
+	{ title: 'Agent-native', text: 'Your agent runs it through a skill that ships with stackfork. No prompts to memorize.' },
+	{ title: 'Every repo, per task', text: 'One workspace holds a worktree of every repo. One chat, many repos.' },
+	{ title: 'Local, dev or stage', text: 'Run one dependency locally while the rest stay on dev, per service.' },
+	{ title: 'Processes or containers', text: 'Run each service as a plain process or as a container, and mix both in one stack. Docker is needed only for the containers.' },
+];
+
+const features = [
+	{
+		cmd: 'sfk new',
+		title: 'Workspace manager',
+		text: 'One folder per task: a git worktree of every repo, its own copy of the stack, a VS Code workspace and a Claude Code session rooted in it.',
+	},
+	{
+		cmd: 'sfk targets',
+		title: 'Target manager',
+		text: 'This service local, the other five on dev. Switch each dependency between local, dev and stage; the choice survives restarts. Set env vars on a local service without touching its repo.',
+	},
+	{
+		cmd: 'externals.jsonc',
+		title: 'Environment manager',
+		text: 'Databases, brokers and deployed services are defined once in the stack, with their local, dev and stage variants. Each service picks one through its targets.',
+	},
+	{
+		cmd: 'sfk ext · sfk config secret',
+		title: 'Secret manager',
+		text: 'Secrets live in the stack’s secrets.jsonc, never in a product repo and never committed. The agent gets exactly one value when it needs it, or has it copied unprinted; it can’t read the file whole, and doctor never prints one.',
+	},
+	{
+		cmd: 'ports · hooks',
+		title: 'Resource manager',
+		text: 'Each workspace gets its own window of 100 ports and its own local resources, such as a Redis or a broker namespace, so parallel tasks never collide.',
+	},
+	{
+		cmd: 'sfk ls · sfk aspire',
+		title: 'Logs, traces, state',
+		text: 'State, health, console logs and traces of every service, one command away and kept short enough to fit the agent’s context.',
+	},
+	{
+		cmd: 'sfk doctor',
+		title: 'Doctor',
+		text: 'Checks the tools, the stack config and every external system: DNS, TCP and a real login to SQL Server, Postgres, RabbitMQ, Service Bus and Redis.',
+	},
+	{
+		cmd: 'skill · --json',
+		title: 'Agent-native',
+		text: 'Ships an agent skill: a Claude Code plugin first-class, and the same skill for Codex and other skill-aware agents. Every command speaks --json.',
+	},
+];
+
+const uiShots = [
+	{ name: 'workspaces', h: 820, cap: 'Workspaces: every task’s state, apps, repos and branches.', alt: 'The Workspaces page of sfk ui: main stopped, 101-demo running with 4 of 4 services, its repos and buttons for Claude, Dashboard, Down and Remove.' },
+	{ name: 'config', h: 820, cap: 'Config: the stack files as a form, checked before they’re saved.', alt: 'The Config page of sfk ui: the api service of services.jsonc as a form, with its project, ports, health check and its dependencies quotes and log-level.' },
+	{ name: 'health', h: 760, cap: 'Health: modules, tools and every external system, from sfk doctor.', alt: 'The Health page of sfk ui: no problems, modules ready, and the tools git and dotnet with their versions.' },
+];
+
+const madeFor = [
+	{ title: 'Legacy systems', text: 'Many dependencies, long-lived environments, services that only run in their own profiles.' },
+	{ title: 'Microservices', text: 'Services that only make sense when several run together.' },
+	{ title: 'Mixed environments', text: 'One dependency local, the rest on dev, switched in a second.' },
+	{ title: 'One chat, many repos', text: 'The agent sees every repo of the task from one session.' },
+	{ title: 'Processes or containers', text: 'Run each service as a plain process or as a container, and mix both in one stack. Docker is needed only for the containers.' },
+	{ title: 'Your own agentic SDLC', text: 'A scriptable base for the orchestrators you build on top: every command speaks JSON.' },
+];
 ---
 
 <div class="sf-landing not-content">
 	<section class="hero" aria-labelledby="hero-title">
-		<div class="hero-text">
-			<p class="eyebrow">Open source · for .NET Aspire · macOS and Windows</p>
-			<h1 id="hero-title">Fork your stack<br />for every task.</h1>
-			<p class="lead">
-				stackfork gives each task its own git worktrees of all your repos and its own copy of your Aspire
-				stack on its own ports, so features, reviews and AI agents run side by side without touching your
-				main checkout.
+		<p class="eyebrow">An AI-native development environment</p>
+		<h1 id="hero-title">Give your coding agent your whole system, not&nbsp;one&nbsp;repo.</h1>
+		<p class="lead">
+			stackfork runs every service of your multi-repo stack locally on Aspire, forks it per task into isolated
+			worktrees and ports, and hands the agent the controls.
+		</p>
+		<div class="actions">
+			<a class="btn primary" href={install}>Get started</a>
+			<a class="btn" href={repo}>
+				<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+				GitHub
+			</a>
+		</div>
+		<div class="works">
+			<span class="works-label">Works with</span>
+			<ul>
+				<li class="first"><img src={`${base}/brands/claude.svg`} width="16" height="16" alt="" />Claude Code <small>first-class</small></li>
+				{
+					otherAgents.map((a) => {
+						const i = agentIcons[a];
+						return (
+							<li class={i?.cls}>
+								{i?.mask ? <span class="mark-mask" style={`--mark: url(${base}/brands/${i.mask})`} aria-hidden="true" /> : null}
+								{i?.src ? <img src={`${base}/brands/${i.src}`} width="16" height="16" alt="" /> : null}
+								{i?.lt ? <img class="lt" src={`${base}/brands/${i.lt}`} width="16" height="16" alt="" /> : null}
+								{i?.dk ? <img class="dk" src={`${base}/brands/${i.dk}`} width="16" height="16" alt="" /> : null}
+								{a}
+							</li>
+						);
+					})
+				}
+				<li class="more"><a href={agents}>and more →</a></li>
+			</ul>
+		</div>
+		<div class="diagram">
+			<Diagram layout="wide" others={otherAgents} />
+			<Diagram layout="tall" others={otherAgents} />
+		</div>
+	</section>
+
+	<section class="edges" aria-label="What sets stackfork apart">
+		{
+			edges.map((e) => (
+				<div>
+					<h2>{e.title}</h2>
+					<p>{e.text}</p>
+				</div>
+			))
+		}
+	</section>
+
+	<section class="block" aria-labelledby="why-title">
+		<div class="why">
+			<h2 id="why-title" class="h2">The agent works where your code runs.</h2>
+			<p class="sub">
+				A feature touches an API, a worker, a web client and a shared library, each with its own profile. Without
+				stackfork the agent edits one checkout while you paste logs from another window. With it, investigations
+				happen inside the same environment your code runs in, not in a separate chat window with copy-pasted context.
 			</p>
-			<div class="actions">
-				<a class="btn primary" href={install}>Get started</a>
-				<a class="btn ghost" href={repo}>GitHub</a>
-			</div>
-			<div class="snippet"><pre><span class="prompt">$</span> npm i -g stackfork</pre></div>
-		</div>
-		<div class="terminal">
-			<div class="bar" aria-hidden="true">
-				<span></span><span></span><span></span>
-				<em>terminal · ~/demo</em>
-			</div>
-			<pre><span class="prompt">$</span> sfk new 101-demo
-101-demo: ports 23000-23099
-api, quotes, web: worktrees at origin/main
-created ~/demo/.workspaces/101-demo
-
-<span class="prompt">$</span> sfk up 101-demo
-web        http://localhost:23000/
-dashboard  sfk open 101-demo --dashboard
-
-<span class="prompt">$</span> sfk ls
-main       running   usual ports
-101-demo   running   ports 23000-23099</pre>
 		</div>
 	</section>
 
-	<section class="band" aria-label="What stackfork does">
-		<div class="cards">
-			<div class="card">
-				<span class="tag">sfk new</span>
-				<h2>Worktrees per task</h2>
-				<p>Every repo checked out in one folder per task, detached at its base branch. You name the branch; stackfork never creates one.</p>
-			</div>
-			<div class="card">
-				<span class="tag">ports · hooks</span>
-				<h2>Its own ports and namespaces</h2>
-				<p>A 100-port window per workspace. Redis, a broker vhost and a bus topic prefix per stack, set up and removed by up and rm hooks.</p>
-			</div>
-			<div class="card">
-				<span class="tag">agent: claude</span>
-				<h2>Safe for agents</h2>
-				<p>Claude gets guardrails and a SessionStart briefing in every workspace. Your main checkouts stay untouched.</p>
-			</div>
+	<section class="block" aria-labelledby="for-title">
+		<p class="kicker">Made for</p>
+		<h2 id="for-title" class="h2">Systems that are bigger than one repo.</h2>
+		<ul class="for">
+			{
+				madeFor.map((m) => (
+					<li>
+						<h3>{m.title}</h3>
+						<p>{m.text}</p>
+					</li>
+				))
+			}
+		</ul>
+	</section>
+
+	<section class="block" aria-labelledby="features-title">
+		<p class="kicker">Features</p>
+		<h2 id="features-title" class="h2">Everything the agent needs, as commands it runs itself.</h2>
+		<p class="sub">
+			stackfork ships a skill, so the agent picks the right command on its own: Claude Code loads it natively, and any
+			agent with a shell runs the same commands. Every command also speaks <code>--json</code>.
+		</p>
+		<div class="grid">
+			{
+				features.map((f) => (
+					<div class="card">
+						<span class="cmd">{f.cmd}</span>
+						<h3>{f.title}</h3>
+						<p>{f.text}</p>
+					</div>
+				))
+			}
 		</div>
 	</section>
 
-	<section class="cta" aria-labelledby="start-title">
-		<h2 id="start-title">Five minutes with the sample stack.</h2>
-		<a class="btn primary" href={install}>Read the install guide</a>
+	<section class="block band-sec" aria-labelledby="band-title">
+		<div class="band-text">
+			<p class="kicker">stackfork band</p>
+			<h2 id="band-title" class="h2">Your workspace, right above the prompt.</h2>
+			<p class="sub">
+				A strip above the Claude Code prompt shows the workspace you are in, its state and its apps. Open VS Code or
+				Chrome, restart an app, see what Doctor found, or switch to another workspace without leaving the chat.
+			</p>
+		</div>
+		<figure class="shot">
+			<img src={`${base}/band/band-apps.png`} width="824" height="297" alt="The stackfork band above the Claude Code prompt: workspace 101-demo, 2 of 3 apps running, with its apps listed: Aspire UI, web, api (unhealthy, with Restart) and quotes (not started, with Start)." decoding="async" />
+			<figcaption>The band with Apps open: what runs, what doesn’t, and one click to fix it.</figcaption>
+		</figure>
+		<figure class="shot wide">
+			<img src={`${base}/band/band-pane.png`} width="1040" height="479" alt="The Workspaces pane: main, 101-demo running with its apps listed, 102-quote-cache whose last start failed, and 103-price-rounding." decoding="async" />
+			<figcaption>The Workspaces pane: every workspace of the stack as one row, its apps and sessions one click away.</figcaption>
+		</figure>
+	</section>
+
+	<section class="block" aria-labelledby="ui-title">
+		<p class="kicker">Web UI</p>
+		<h2 id="ui-title" class="h2">What the agent sees, in your browser too.</h2>
+		<p class="sub">
+			<code>sfk ui</code> opens a local page on 127.0.0.1 over the same commands: workspaces, services and their targets,
+			the stack config as a form, and Doctor. Buttons show the <code>sfk</code> command they run.
+		</p>
+		<figure class="shot ui-main">
+			<img class="lt" src={`${base}/ui/services-light.png`} width="1280" height="820" alt="The Services tab of workspace 101-demo in sfk ui: four services running and healthy, api selected, and its dependency quotes switched to dev in this workspace." decoding="async" />
+			<img class="dk" src={`${base}/ui/services-dark.png`} width="1280" height="820" alt="" decoding="async" />
+			<figcaption>Services of a running workspace: health, URLs, and each dependency’s target one click away.</figcaption>
+		</figure>
+		<div class="ui-grid">
+			{
+				uiShots.map((u) => (
+					<figure class="shot">
+						<div class="crop">
+							<img class="lt" src={`${base}/ui/${u.name}-light.png`} width="1280" height={u.h} alt={u.alt} decoding="async" />
+							<img class="dk" src={`${base}/ui/${u.name}-dark.png`} width="1280" height={u.h} alt="" decoding="async" />
+						</div>
+						<figcaption>{u.cap}</figcaption>
+					</figure>
+				))
+			}
+		</div>
+	</section>
+
+	<section class="block how" aria-labelledby="how-title">
+		<div>
+			<p class="kicker">How it works</p>
+			<h2 id="how-title" class="h2">A stack is a folder of config files.</h2>
+			<p class="sub">
+				It lists your repos, their services and the external systems they use. stackfork generates an Aspire AppHost
+				from it: one workspace, one Aspire. Run each service as a plain process or as a container, and mix both in one stack. Docker is needed only for the containers. Your
+				product repos stay as they are, and teammates keep running them from their IDE without stackfork.
+			</p>
+			<dl class="modes">
+				<div>
+					<dt>main</dt>
+					<dd>The stack over your main checkouts, on its usual ports.</dd>
+				</div>
+				<div>
+					<dt>workspace</dt>
+					<dd>A fork of it for one task, under <code>.workspaces/&lt;id&gt;/</code>, on its own window of ports.</dd>
+				</div>
+			</dl>
+			<a class="more" href={configure}>What a stack is made of →</a>
+		</div>
+		<pre class="term" aria-label="The files of a stack"><span class="dir">my.stack/</span>
+  stack.jsonc       <span class="c">repos, hooks, workspace rules</span>
+  services.jsonc    <span class="c">services, dependencies, targets</span>
+  externals.jsonc   <span class="c">databases, brokers, deployed services</span>
+  secrets.jsonc     <span class="c">connection strings, keys (never committed)</span>
+<span class="c">        ↓  sfk up</span>
+<span class="dir">AppHost</span>             <span class="c">generated, one per workspace</span></pre>
+	</section>
+
+	<section class="block start" aria-labelledby="start-title">
+		<div>
+			<p class="kicker">Quick start</p>
+			<h2 id="start-title" class="h2">The sample stack in four lines.</h2>
+			<p class="sub">Needs Node 22.13+, the .NET 11 SDK, Aspire CLI 17 and git, on macOS, Linux or Windows.</p>
+		</div>
+		<pre class="term"><span class="p">$</span> npm i -g stackfork
+<span class="p">$</span> git clone {repo}.git && stackfork/samples/setup.sh ~/demo
+<span class="p">$</span> sfk stacks add ~/demo/Sample.Stack --name sample
+<span class="p">$</span> sfk new 101-demo && sfk up 101-demo && sfk open 101-demo --claude</pre>
+		<div class="actions left">
+			<a class="btn primary" href={install}>Read the install guide</a>
+			<a class="btn" href={run}>Run it day to day</a>
+		</div>
 	</section>
 
 	<footer class="foot">
-		<p>stackfork · <a href={`${repo}/blob/main/LICENSE`}>MIT</a></p>
+		<div>
+			<span class="brand"><img src={`${base}/logo.svg`} class="lt" width="20" height="20" alt="" /><img src={`${base}/logo-dark.svg`} class="dk" width="20" height="20" alt="" />stackfork</span>
+			<span>Open source under the <a href={`${repo}/blob/main/LICENSE`}>MIT license</a> · <a href={repo}>GitHub</a> · <a href={install}>Docs</a></span>
+			<p class="tm">
+				Claude is a trademark of Anthropic; {otherAgents.slice(0, -1).join(', ')} and {otherAgents.at(-1)} are trademarks of their respective owners. stackfork is
+				not affiliated with or endorsed by them.
+			</p>
+		</div>
 	</footer>
 </div>
 
 <style is:global>
 	html:has(.sf-landing) {
 		overflow-x: clip;
+		--sl-content-width: 72rem;
 	}
 	/* The hero carries the page's h1; Starlight's own title panel would repeat it. */
 	html:has(.sf-landing) .content-panel:has(h1#_top) {
 		display: none;
 	}
+	html:has(.sf-landing) .content-panel {
+		border-top: 0;
+	}
 </style>
 
 <style>
 	.sf-landing {
-		--bg: var(--sl-color-black);
-		--panel: var(--sl-color-gray-6);
-		--line: var(--sl-color-gray-5);
-		--text: var(--sl-color-white);
-		--text-2: var(--sl-color-gray-2);
-		--muted: var(--sl-color-gray-3);
-		--accent: var(--sl-color-accent);
-		color: var(--text);
+		color: var(--sf-ink);
+		font-feature-settings: 'cv11', 'ss01';
 	}
 	h1,
 	h2,
-	p {
+	h3,
+	p,
+	ul,
+	dl,
+	dd,
+	figure {
 		margin: 0;
 	}
-	pre {
-		margin: 0;
+	code {
 		font-family: var(--sl-font-mono);
-		font-size: 13.5px;
-		line-height: 1.7;
-		white-space: pre;
-		overflow-x: auto;
-	}
-	.prompt {
-		color: #9aa3ae;
+		font-size: 0.875em;
+		background: var(--sf-chip-bg);
+		border-radius: 4px;
+		padding: 0.1em 0.35em;
 	}
 
 	.hero {
-		margin: 0 auto;
-		padding: 24px 0 72px;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 56px;
-		align-items: center;
-	}
-	.hero-text {
-		flex: 1 1 460px;
-		min-width: 0;
+		padding: 24px 0 8px;
 		display: flex;
 		flex-direction: column;
-		gap: 24px;
+		align-items: center;
+		text-align: center;
+		gap: 20px;
 	}
 	.eyebrow {
 		font-family: var(--sl-font-mono);
-		font-size: 14px;
-		color: var(--muted);
-		letter-spacing: 0.04em;
+		font-size: 13px;
+		color: var(--sf-ink-2);
+		border: 1px solid var(--sf-line);
+		background: var(--sf-surface-2);
+		border-radius: 999px;
+		padding: 4px 12px;
 	}
 	h1 {
-		font-size: clamp(40px, 6vw, 56px);
+		font-size: clamp(36px, 5.6vw, 60px);
 		line-height: 1.05;
 		font-weight: 700;
-		letter-spacing: -0.02em;
-		color: var(--text);
+		letter-spacing: -0.035em;
+		max-width: 15em;
+		color: var(--sf-ink);
+		text-wrap: balance;
 	}
 	.lead {
-		font-size: 19px;
+		font-size: clamp(17px, 1.6vw, 19px);
 		line-height: 1.55;
-		color: var(--text-2);
-		max-width: 34em;
+		color: var(--sf-ink-2);
+		max-width: 40em;
+		text-wrap: balance;
 	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 12px;
+		justify-content: center;
+		gap: 10px;
+		margin-top: 4px;
+	}
+	.actions.left {
+		justify-content: flex-start;
+		margin-top: 20px;
 	}
 	.btn {
-		text-decoration: none;
-		padding: 14px 22px;
-		border-radius: 8px;
-		font-weight: 600;
-		font-size: 16px;
-	}
-	.btn.primary {
-		color: var(--bg);
-		background: var(--accent);
-	}
-	.btn.primary:hover {
-		background: var(--sl-color-accent-high);
-	}
-	.btn.ghost {
-		color: var(--text);
-		border: 1px solid var(--line);
-		font-weight: 500;
-		padding: 13px 22px;
-	}
-	.btn.ghost:hover {
-		border-color: var(--accent);
-	}
-
-	.snippet,
-	.terminal {
-		background: #141920;
-		border: 1px solid #222a34;
-		color: #d7dce2;
-		max-width: 100%;
-	}
-	.snippet {
-		border-radius: 10px;
-		overflow-x: auto;
-	}
-	.snippet pre {
-		padding: 12px 16px;
-	}
-	.terminal {
-		flex: 1 1 480px;
-		min-width: 0;
-		border-radius: 12px;
-		overflow: hidden;
-	}
-	.bar {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
 		gap: 8px;
-		height: 36px;
-		padding: 0 16px;
-		border-bottom: 1px solid #222a34;
+		text-decoration: none;
+		height: 42px;
+		padding: 0 18px;
+		border-radius: 8px;
+		font-weight: 600;
+		font-size: 15px;
+		color: var(--sf-ink);
+		background: var(--sf-btn);
+		border: 1px solid var(--sf-btn-line);
 	}
-	.bar span {
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: #2b3440;
+	.btn:hover {
+		border-color: var(--sf-ink);
+		color: var(--sf-ink);
 	}
-	.bar em {
-		margin-left: 8px;
-		font-style: normal;
+	.btn.primary {
+		color: var(--sf-on-primary);
+		background: var(--sf-primary);
+		border-color: var(--sf-primary);
+	}
+	.btn.primary:hover {
+		color: var(--sf-on-primary);
+		opacity: 0.88;
+	}
+	.works {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+		margin-top: 4px;
+	}
+	.works-label {
 		font-family: var(--sl-font-mono);
 		font-size: 12px;
-		color: #9aa3ae;
+		color: var(--sf-muted);
 	}
-	.terminal pre {
-		padding: 20px;
+	.works ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 8px;
+		max-width: 52em;
+	}
+	.works li {
+		margin: 0;
+		font-size: 14px;
+		color: var(--sf-ink-2);
+		border: 1px solid var(--sf-line);
+		background: var(--sf-surface-2);
+		border-radius: 999px;
+		padding: 4px 12px;
+	}
+	.works li {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.works li img {
+		width: 16px;
+		height: 16px;
+	}
+	/* The OpenAI blossom file keeps its official clear space; draw it larger so the mark matches the others. */
+	.works li.padded img {
+		width: 30px;
+		height: 30px;
+		margin: -7px;
+	}
+	.mark-mask {
+		width: 16px;
+		height: 16px;
+		background: currentColor;
+		mask: var(--mark) center / contain no-repeat;
+	}
+	.works li.first {
+		color: var(--sf-ink);
+		font-weight: 600;
+		border-color: var(--sf-ink-2);
+	}
+	.works li small {
+		font-weight: 400;
+		font-size: 12px;
+		color: var(--sf-muted);
+		margin-left: 4px;
+	}
+	.works li.more {
+		border-style: dashed;
+	}
+	.works a {
+		color: var(--sf-link);
+		text-decoration: none;
+	}
+	.diagram {
+		width: 100%;
+		margin-top: 28px;
+	}
+	.diagram :global(.sf-diagram.tall) {
+		display: none;
+		max-width: 420px;
+		margin: 0 auto;
+	}
+	@media (max-width: 760px) {
+		.diagram :global(.sf-diagram.wide) {
+			display: none;
+		}
+		.diagram :global(.sf-diagram.tall) {
+			display: block;
+		}
 	}
 
-	.band {
-		margin-inline: calc(50% - 50vw);
-		border-top: 1px solid var(--line);
-		border-bottom: 1px solid var(--line);
-		background: color-mix(in srgb, var(--panel) 55%, var(--bg));
-	}
-	.cards {
-		box-sizing: content-box;
-		max-width: var(--sl-content-width);
-		margin: 0 auto;
-		padding: 72px var(--sl-content-pad-x);
+	.edges {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-		gap: 20px;
+		grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+		gap: 1px;
+		background: var(--sf-line);
+		border: 1px solid var(--sf-line);
+		border-radius: 12px;
+		overflow: hidden;
+		margin: 32px 0 0;
+	}
+	.edges > div {
+		background: var(--sf-surface-2);
+		padding: 20px 22px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.edges h2 {
+		font-size: 15px;
+		font-weight: 700;
+		color: var(--sf-ink);
+	}
+	.edges p {
+		font-size: 14px;
+		line-height: 1.5;
+		color: var(--sf-muted);
+	}
+
+	.block {
+		padding: 88px 0 0;
+	}
+	.kicker {
+		font-family: var(--sl-font-mono);
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--sf-muted);
+		margin-bottom: 10px;
+	}
+	.h2 {
+		font-size: clamp(26px, 3.2vw, 34px);
+		line-height: 1.15;
+		letter-spacing: -0.025em;
+		font-weight: 700;
+		color: var(--sf-ink);
+		max-width: 24em;
+		text-wrap: balance;
+	}
+	.sub {
+		margin-top: 14px;
+		font-size: 17px;
+		line-height: 1.6;
+		color: var(--sf-ink-2);
+		max-width: 40em;
+		text-wrap: pretty;
+	}
+	.why {
+		text-align: center;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+	@media (max-width: 760px) {
+		.why {
+			text-align: left;
+			align-items: flex-start;
+		}
+	}
+
+	.grid {
+		margin-top: 32px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+		gap: 16px;
 	}
 	.card {
-		border: 1px solid var(--line);
-		border-radius: 12px;
-		padding: 24px;
+		border: 1px solid var(--sf-line);
+		background: var(--sf-card);
+		border-radius: 10px;
+		padding: 22px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.cmd {
+		align-self: flex-start;
+		font-family: var(--sl-font-mono);
+		font-size: 12px;
+		color: var(--sf-ink-2);
+		background: var(--sf-chip-bg);
+		border-radius: 4px;
+		padding: 2px 6px;
+		margin-bottom: 4px;
+	}
+	.card h3,
+	.for h3 {
+		font-size: 16px;
+		font-weight: 700;
+		color: var(--sf-ink);
+	}
+	.card p,
+	.for p {
+		font-size: 15px;
+		line-height: 1.55;
+		color: var(--sf-ink-2);
+	}
+
+	.band-sec {
+		display: grid;
+		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+		gap: 24px 48px;
+		align-items: center;
+	}
+	.shot {
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		background: var(--bg);
 	}
-	.tag {
-		font-family: var(--sl-font-mono);
-		font-size: 13px;
-		color: var(--accent);
+	.shot img {
+		display: block;
+		width: 100%;
+		height: auto;
+		border-radius: 12px;
+		border: 1px solid var(--sf-line);
+		box-shadow: var(--sf-shadow-pop);
 	}
-	.card h2 {
-		font-size: 19px;
-		color: var(--text);
+	.shot.wide {
+		grid-column: 1 / -1;
+		max-width: 920px;
+		width: 100%;
+		justify-self: center;
+		margin-top: 16px;
 	}
-	.card p {
-		color: var(--text-2);
-		line-height: 1.55;
+	figcaption {
+		font-size: 14px;
+		color: var(--sf-muted);
+		text-align: center;
+	}
+	@media (max-width: 900px) {
+		.band-sec {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
-	.cta {
-		margin: 0 auto;
-		padding: 72px 0;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
+	.ui-main {
+		margin-top: 32px;
+	}
+	.ui-grid {
+		margin-top: 24px;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
 		gap: 24px;
 	}
-	.cta h2 {
-		font-size: clamp(28px, 4vw, 34px);
-		line-height: 1.15;
-		letter-spacing: -0.01em;
-		color: var(--text);
+	/* Thumbnails show the top left of each page at a readable size. */
+	.ui-grid .crop {
+		aspect-ratio: 4 / 3;
+		overflow: hidden;
+		border-radius: 12px;
+		border: 1px solid var(--sf-line);
+		box-shadow: var(--sf-shadow-pop);
+	}
+	.ui-grid .crop img {
+		width: 175%;
+		max-width: none;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+
+	.for {
+		list-style: none;
+		padding: 0;
+		margin-top: 32px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+		gap: 28px 32px;
+	}
+	.for li {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding-top: 16px;
+		border-top: 1px solid var(--sf-line);
+	}
+
+	.how {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 32px 56px;
+		align-items: center;
+	}
+	@media (max-width: 900px) {
+		.how {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.start {
+		display: flex;
+		flex-direction: column;
+		gap: 24px;
+	}
+	.start .actions {
+		margin-top: 0;
+	}
+	.modes {
+		margin-top: 24px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.modes div {
+		display: flex;
+		gap: 14px;
+		align-items: baseline;
+	}
+	.modes dt {
+		flex: 0 0 92px;
+		font-family: var(--sl-font-mono);
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--sf-ink);
+	}
+	.modes dd {
+		font-size: 15px;
+		line-height: 1.55;
+		color: var(--sf-ink-2);
+	}
+	.more {
+		display: inline-block;
+		margin-top: 24px;
+		font-weight: 600;
+		color: var(--sf-link);
+		text-decoration: none;
+	}
+	.more:hover {
+		color: var(--sf-link-hover);
+	}
+	.term {
+		margin: 0;
+		font-family: var(--sl-font-mono);
+		font-size: 13px;
+		line-height: 1.8;
+		white-space: pre;
+		overflow-x: auto;
+		background: var(--sf-surface-2);
+		color: var(--sf-ink);
+		border: 1px solid var(--sf-line);
+		border-radius: 10px;
+		padding: 20px 22px;
+	}
+	.term .c,
+	.term .p {
+		color: var(--sf-muted);
+	}
+	.term .dir {
+		font-weight: 600;
 	}
 
 	.foot {
-		margin-inline: calc(50% - 50vw);
-		border-top: 1px solid var(--line);
-		padding: 24px var(--sl-content-pad-x);
+		margin: 96px calc(50% - 50vw) 0;
+		border-top: 1px solid var(--sf-line);
+		padding: 28px var(--sl-content-pad-x);
 		font-size: 14px;
-		color: var(--muted);
+		color: var(--sf-muted);
 	}
-	.foot p {
+	.foot > div {
 		max-width: var(--sl-content-width);
 		margin: 0 auto;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px 24px;
+		justify-content: space-between;
+		align-items: center;
+	}
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		font-family: var(--sl-font-mono);
+		font-weight: 600;
+		color: var(--sf-ink);
+	}
+	.foot .tm {
+		flex-basis: 100%;
+		margin: 0;
+		font-size: 12.5px;
+		line-height: 1.5;
 	}
 	.foot a {
-		color: var(--muted);
+		color: var(--sf-muted);
 	}
 	.foot a:hover {
-		color: var(--accent);
+		color: var(--sf-link);
+	}
+	:global([data-theme='light']) .dk,
+	:global([data-theme='dark']) .lt {
+		display: none;
 	}
 </style>

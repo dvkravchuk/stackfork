@@ -5,7 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { ensureMainAppHost } from './apphost.js';
-import { cliJs, nodeExe, defaultStack, entryStack, hub, loadedStacks, loadStack, P, Fail, fail, pickStack, portClaims, ports, readRegistry, runDir, services, stackDef, stackNamed, stackOfWs, stacks, useStack, win, wss, type Opts, type Result, type StackConfig } from './core.js';
+import { cliJs, nodeExe, defaultStack, entryStack, hub, loadedStacks, loadStack, P, Fail, fail, pickStack, portClaims, ports, readRegistry, repoPathKeys, runDir, services, stackDef, usesContainers, stackNamed, stackOfWs, stacks, useStack, win, wss, type Opts, type Result, type StackConfig } from './core.js';
 import { emit, isObj, objs, opt, out, parseJsonc, readText, say, strArr, strings, text, writeJson, type Json, type JsonObject } from './output.js';
 import type { Module } from './modules.js';
 import { firstLine, isDir, isFile, onPath, samePath, tryRun, which } from './proc.js';
@@ -55,7 +55,7 @@ export async function doctor(o: Opts): Promise<Result> {
     checks.push({ name, status: status.toLowerCase(), detail, stack, part, ...(quiet ? {} : { line: shown }), ...more });
   };
 
-  const aspireRows = want.has('machine') ? aspireDoctor() : [];
+  const aspireRows = want.has('machine') ? aspireDoctor(names.some((n) => usesContainers(stackDef(n)))) : [];
   if (want.has('stack')) for (const n of stacks().keys()) if (only === undefined && !names.includes(n)) lines('stack')('FAIL', `stack ${n} does not load (the warning above)`, 'stack');
   for (const c of want.has('machine') ? toolChecks(...names.map(stackDef)) : []) {
     const [ok, what, tool, more] = await c;
@@ -80,8 +80,9 @@ export async function doctor(o: Opts): Promise<Result> {
 type Row = [status: string, what: string, name: string, detail: string];
 
 // aspire doctor's checks of the machine, as aspire-<check> rows. Left out: what the tools rows cover (OS, .NET SDK), the
-// editor extension, and containers (no stack runs one); a newer Aspire is news, not a problem: moving up can break a stack.
-async function aspireDoctor(): Promise<Row[]> {
+// editor extension, and the container runtime unless a stack has a container; a newer Aspire is news, not a problem:
+// moving up can break a stack. Containers are opt-in, so a runtime that doesn't answer is a warning.
+async function aspireDoctor(containers: boolean): Promise<Row[]> {
   const r = await tryRun('aspire', ['doctor', '--format', 'Json', '--non-interactive', '--nologo'], { timeoutMs: 60_000 });
   let j: Json | undefined;
   try {
@@ -93,8 +94,9 @@ async function aspireDoctor(): Promise<Row[]> {
   }
   const rows = objs(j.checks).flatMap((c): Row[] => {
     const name = text(c.name);
-    if (['operating-system', 'dotnet-sdk'].includes(name) || ['container', 'devtools'].includes(text(c.category))) return [];
-    const status = c.status === 'pass' || name === 'cli-version' ? 'ok' : c.status === 'fail' ? 'FAIL' : 'warn';
+    const container = text(c.category) === 'container';
+    if (['operating-system', 'dotnet-sdk'].includes(name) || text(c.category) === 'devtools' || (container && !containers)) return [];
+    const status = c.status === 'pass' || name === 'cli-version' ? 'ok' : c.status === 'fail' && !container ? 'FAIL' : 'warn';
     const v = isObj(c.metadata) ? c.metadata : {};
     const detail = name === 'cli-version' && typeof v.currentVersion === 'string' && typeof v.latestVersion === 'string'
       ? `Aspire CLI ${v.currentVersion} (latest ${v.latestVersion})`
@@ -270,6 +272,8 @@ function toolNeeds(...all: StackConfig[]): Map<string, Need[]> {
       const tool = !isObj(v) ? undefined
         : typeof v.project === 'string' ? 'dotnet'
         : typeof v.yarn === 'string' ? 'yarn'
+        : typeof v.npm === 'string' ? 'npm'
+        : typeof v.python === 'string' ? (win ? 'python' : 'python3')
         : typeof v.command === 'string' && !/[\\/]/.test(v.command) ? v.command : undefined;
       if (tool !== undefined) add(tool, { kind: 'service', name, stack });
     }
@@ -436,7 +440,7 @@ export async function stackCheck(name: string, id: string | undefined, explain?:
   if (s !== undefined) {
     const folders = s.repos.map((r) => r.folder);
     for (const [svc, v] of Object.entries(attempt(() => services(s)) ?? {})) {
-      for (const key of ['project', 'yarn']) {
+      for (const key of repoPathKeys) {
         const p = isObj(v) ? opt(v[key]) : undefined;
         const first = p?.split(/[\\/]/)[0];
         if (first !== undefined && !folders.includes(first)) {
@@ -734,7 +738,8 @@ function withSecret(j: JsonObject, e: Ext, show: boolean): JsonObject {
 }
 
 function copy(text: string): void {
-  const [cmd, args] = process.platform === 'darwin' ? ['pbcopy', []] : win ? ['clip', []] : ['xclip', ['-selection', 'clipboard']];
+  const [cmd, args] = process.platform === 'darwin' ? ['pbcopy', []] : win ? ['clip', []]
+    : process.env.WAYLAND_DISPLAY ? ['wl-copy', []] : ['xclip', ['-selection', 'clipboard']];
   // xclip forks a daemon that would otherwise keep the caller's stdout open.
   const r = spawnSync(which(cmd), args, { input: text, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
   if (r.error) throw new Fail(`could not start '${cmd}'`);
@@ -1074,7 +1079,10 @@ async function httpHealth(uri: URL): Promise<Check> {
 
 async function vpnUp(name: string): Promise<boolean | undefined> {
   if (process.platform === 'darwin') return firstLine((await tryRun('scutil', ['--nc', 'status', name])).out) === 'Connected';
-  if (!win) return undefined;
+  if (!win) {
+    const nm = await tryRun('nmcli', ['-t', '-f', 'NAME', 'connection', 'show', '--active']);
+    return nm.code === 0 ? nm.out.split('\n').some((l) => l.trim().replaceAll('\\:', ':') === name) : undefined;
+  }
   if ((await tryRun('rasdial', [])).out.split('\n').some((l) => l.trim().toUpperCase() === name.toUpperCase())) return true;
   // rasdial prints in the OEM code page, so a name with non-ASCII letters is matched only here, with UTF-8 output.
   const status = await tryRun('powershell', ['-NoProfile', '-Command',

@@ -8,15 +8,27 @@
       "autoStart": true
     },
 
+    // The same Redis in a container, for api's "redis" switch. Needs Docker or Podman; nothing else does.
+    "redis-container": {
+      "image": "redis:7",
+      "ports": { "tcp": 6381 },
+      "containerPorts": { "tcp": 6379 },
+      "icon": "Database"
+    },
+
     "api": {
       "project": "api/api.csproj",
       "ports": { "http": 5101 },
       "health": "/health",
-      "env": {
-        "Redis:ConnectionString": "localhost:{redis-local.tcp.port}",
-        "Cors:Origin": "{web.http.url}"
-      },
+      "env": { "Cors:Origin": "{web.http.url}" },
       "uses": {
+        "redis": {
+          "default": "local",
+          "envByTarget": {
+            "local": { "Redis:ConnectionString": "localhost:{redis-local.tcp.port}" },
+            "container": { "Redis:ConnectionString": "localhost:{redis-container.tcp.port}" }
+          }
+        },
         "quotes": { "default": "local" },
         "log-level": {
           "default": "quiet",

@@ -1,0 +1,9 @@
+{
+  "name": "gateway",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.6" },
+  "scripts": {
+    "start": "node --experimental-strip-types server.ts"
+  }
+}

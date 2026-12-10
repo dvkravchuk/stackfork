@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { claudeDir, cliJs, defaultStack, expand, Fail, fail, humanOnly, loadStack, stackDef, stacks, updateMachine, win, type Opts, type Result, type StackConfig } from './core.js';
+import { claudeDir, cliJs, defaultStack, expand, Fail, fail, humanOnly, loadStack, packageSkills, stackDef, stacks, updateMachine, win, type Opts, type Result, type StackConfig } from './core.js';
 import { isObj, say, warn, type Json } from './output.js';
 import { isCode, isDir, samePath } from './proc.js';
 
@@ -46,9 +46,9 @@ function add(dir: string, wanted: string | undefined): Result {
   });
   say(`stack ${name}: ${dir}`);
   const skills: string[] = [];
-  // The package's own skill comes with the first stack, and with any later add that finds it missing.
-  const own = path.resolve(path.dirname(cliJs), '..', 'skills', 'stackfork');
-  for (const skill of [...(isDir(own) ? [own] : []), ...s.skills.map((k) => path.resolve(dir, k))]) {
+  // The package's own skills come with the first stack, and with any later add that finds them missing.
+  const own = packageSkills.map((n) => path.resolve(path.dirname(cliJs), '..', 'skills', n)).filter(isDir);
+  for (const skill of [...own, ...s.skills.map((k) => path.resolve(dir, k))]) {
     if (!isDir(skill)) {
       warn('not-found', `skill ${skill} is not a folder`);
       continue;
@@ -91,8 +91,8 @@ function skillsDir(): string {
 // A copy where no link can be made carries this file, so a later add or rm knows the folder is its own.
 const copyMark = '.stackfork-copy';
 
-// A junction on Windows needs no developer mode. Only a link to this skill, to nothing or to another install's
-// stackfork skill is replaced; anything else there is the user's.
+// A junction on Windows needs no developer mode. Only a link to this skill, to nothing or to the same skill of
+// another install is replaced; anything else there is the user's.
 function link(skill: string): string | undefined {
   const at = path.join(skillsDir(), path.basename(skill));
   const st = fs.lstatSync(at, { throwIfNoEntry: false });
@@ -119,7 +119,7 @@ function ours(at: string, skill: string): boolean {
   if (samePath(target, real(skill))) return true;
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(target, '..', '..', 'package.json'), 'utf8')) as Json;
-    return path.basename(target) === 'stackfork' && isObj(pkg) && pkg.name === 'stackfork';
+    return packageSkills.includes(path.basename(target)) && path.basename(target) === path.basename(skill) && isObj(pkg) && pkg.name === 'stackfork';
   } catch {
     return false;
   }

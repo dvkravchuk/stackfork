@@ -24,17 +24,37 @@ internal static class RepoResources
     // Returns pass 2, which needs every resource of the stack to exist; null when the checkout lacks the service.
     internal static Action? AddService(this IDistributedApplicationBuilder builder, Catalog catalog, string name, ServiceConfig service)
     {
-        if (service.Command is { } command)
+        if (service.Image is { } image)
         {
-            return Configure(builder, catalog, service, builder.AddExecutable(name, command, catalog.StackDir));
+            return Configure(builder, catalog, service, builder.AddContainer(name, image));
+        }
+
+        if (service.Command is not null && service.Cwd is null)
+        {
+            return Configure(builder, catalog, service, builder.AddExecutable(name, service.Command, catalog.StackDir));
         }
 
         // A workspace cut from a branch that predates the project skips it, so the rest of the stack still starts.
-        var path = builder.RepoPath(catalog, service.Project ?? service.Yarn!);
+        var path = builder.RepoPath(catalog, service.Project ?? service.Yarn ?? service.Npm ?? service.Python ?? service.Dockerfile ?? service.Cwd!);
         if (!File.Exists(path) && !Directory.Exists(path))
         {
             Console.WriteLine($"{name}: {path} not found, so it isn't registered.");
             return null;
+        }
+
+        if (service.Command is not null)
+        {
+            return Configure(builder, catalog, service, builder.AddExecutable(name, service.Command, path));
+        }
+
+        if (service.Dockerfile is not null)
+        {
+            return Configure(builder, catalog, service, builder.AddDockerfile(name, Path.GetDirectoryName(path)!, Path.GetFileName(path)));
+        }
+
+        if (service.Python is not null)
+        {
+            return Configure(builder, catalog, service, builder.AddPythonApp(name, Path.GetDirectoryName(path)!, Path.GetFileName(path)));
         }
 
         if (service.Project is not null)
@@ -47,16 +67,18 @@ internal static class RepoResources
             return Configure(builder, catalog, service, project.Unproxied());
         }
 
-        var app = builder.AddJavaScriptApp(name, path, service.Script).WithYarn(install: false);
+        var app = builder.AddJavaScriptApp(name, path, service.Script);
+        var (manager, title) = service.Yarn is null ? ("npm", "npm") : ("yarn", "Yarn");
+        app = manager == "npm" ? app.WithNpm(install: false) : app.WithYarn(install: false);
         var pass2 = Configure(builder, catalog, service, app);
 
-        // WithYarn() always creates a "<name>-installer" resource, whatever `install` says: hide it and start it from a
-        // command on the app, so the dashboard has one row, not two.
+        // WithNpm() and WithYarn() always create a "<name>-installer" resource, whatever `install` says: hide it and start
+        // it from a command on the app, so the dashboard has one row, not two.
         var installerName = $"{name}-installer";
         builder.CreateResourceBuilder<JavaScriptInstallerResource>(installerName).WithHidden();
         app.WithCommand(
-            name: "install-yarn-deps",
-            displayName: "Install Yarn Dependencies",
+            name: $"install-{manager}-deps",
+            displayName: $"Install {title} Dependencies",
             executeCommand: async context =>
             {
                 var commands = context.Services.GetRequiredService<ResourceCommandService>();
@@ -72,15 +94,18 @@ internal static class RepoResources
         IDistributedApplicationBuilder builder, Catalog catalog, ServiceConfig service, IResourceBuilder<T> resource)
         where T : IResourceWithEndpoints, IResourceWithArgs, IResourceWithEnvironment
     {
-        foreach (var (endpoint, port) in service.Ports)
+        // A container's host port ("ports", else one from the window) maps to its own port inside ("containerPorts").
+        foreach (var endpoint in service.Ports.Keys.Union(service.ContainerPorts.Keys))
         {
+            int? port = service.Ports.TryGetValue(endpoint, out var p) ? p : null;
+            var target = service.ContainerPorts.TryGetValue(endpoint, out var inside) ? inside : port;
             if (resource.Resource.Annotations.OfType<EndpointAnnotation>().Any(e => e.Name == endpoint))
             {
-                resource.WithEndpoint(endpoint, e => { e.Port = port; e.TargetPort = port; e.IsProxied = false; });
+                resource.WithEndpoint(endpoint, e => { e.Port = port; e.TargetPort = target; e.IsProxied = false; });
             }
             else
             {
-                resource.WithEndpoint(port: port, targetPort: port, scheme: endpoint is "http" or "https" ? endpoint : "tcp",
+                resource.WithEndpoint(port: port, targetPort: target, scheme: endpoint is "http" or "https" ? endpoint : "tcp",
                     name: endpoint, isProxied: false);
             }
         }

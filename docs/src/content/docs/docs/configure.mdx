@@ -54,10 +54,10 @@ One file, two readers. The CLI reads the repos and workspace rules; the AppHost 
 | `workspace.idPattern` | Regex every workspace id must match. Whatever it allows, an id is only letters, digits, `.`, `_` and `-`, so it is safe as a folder name and in a shell command. |
 | `workspace.idMax` | Longest workspace id. Default 24. |
 | `vpn` | Optional. A VPN name only `sfk doctor` checks. No key, no row. |
-| `tools` | More tools `sfk doctor` checks. `git`, `aspire`, `dotnet`, `yarn` and each `command` service's command are found from the catalog. |
+| `tools` | More tools `sfk doctor` checks. `git`, `aspire`, `dotnet`, `npm`, `yarn`, `python3` and each `command` service's command are found from the catalog. |
 | `snapshot.skip` | More paths the workspace's copy of the stack leaves out, besides build output and `secrets.jsonc`. |
 | `rm.disposable` | More names `sfk rm` may delete without asking, besides build output such as `bin`, `obj`, `node_modules` in a worktree. In the workspace folder itself, only these names (and `.DS_Store`) are deleted without asking. |
-| `rm.archive` | Names (`*` and `?`) in the workspace folder that `sfk rm` takes as its own and copies to `~/.stackfork/archive/<id>/<time>/` before removing anything, such as notes another tool keeps there. |
+| `rm.archive` | Names (`*` and `?`) in the workspace folder that `sfk rm` takes as its own and copies to `archive/<id>/<time>/` in the [stackfork folder](/stackfork/docs/install/#the-machine-config) before removing anything, such as notes another tool keeps there. |
 | `doctor.required` | Local systems that fail `sfk doctor` when down, instead of showing as `off`. |
 | `hooks` | Pairs of `up` / `rm` commands. See [Hooks](#hooks). |
 | `skills` | Skill folders of the stack (its facts for Claude), linked into `~/.claude/skills` by `sfk stacks add`. |
@@ -103,6 +103,7 @@ The catalog of resources the AppHost runs. Values in braces are filled in per st
 }
 ```
 
+- `project` runs a .NET project; `npm`, `yarn`, `python` and `command` (with `cwd`) run services in other languages, and `image` or `dockerfile` a container. See [Languages](/stackfork/docs/languages/) and [Containers](/stackfork/docs/languages/#containers).
 - `home` makes a service an app: the link `sfk ls` and `sfk url` show and `sfk open --app` opens. A stack can have none, one or several.
 - `workspacePorts` pins an endpoint to a fixed offset in the workspace's port window, so its URL is predictable.
 - `uses` declares a dependency; the dashboard gets a `switch-<name>` command to flip it between its targets: `local` when the dependency is a service in this file, and each environment of it in `externals.jsonc`. `env` maps the service's settings to the target's variables: `{url}` and `{apiKey}` for `local`, whatever the environment defines for the others. Without `env`, the dependency's own `env` in `externals.jsonc` applies; one of the two is required. `from` names the dependency when the key is another name. `default` is the target it starts on.
@@ -172,7 +173,7 @@ A hook gives a shared resource its own namespace per stack. The sample makes a f
 Both commands take the same tokens: `{workspace}` is the workspace id, and `{-workspace}` is `-<id>`, handy as a suffix. `{-ws}` is `-ws-<id>` with every `-` in the id turned into `_`, for a name prefix that never starts another stack's names: workspaces `auth` and `auth-x` get `-ws-auth` and `-ws-auth_x`, and main has no `-ws-` names. All three are empty in main.
 
 :::note[Windows]
-Hooks and setup commands run in Git for Windows' `sh`, so the same command works on macOS and Windows.
+Hooks and setup commands run in Git for Windows' `sh`, so the same command works on macOS, Linux and Windows.
 :::
 
 ## Register and check
@@ -185,6 +186,6 @@ sfk check
 sfk doctor
 ```
 
-`sfk doctor --ext <name>` checks one external system on its own. `sfk check` reads all three files and `secrets.jsonc`: a typo in any key, a hook `when` used twice, a `project` path outside your repos, a reference to a secret you don't have. Stackfork.Hosting checks its own parts, so the same check works for a C# and a TypeScript AppHost. `sfk check --explain api` shows where each of a service's variables comes from, without values. `sfk check <id>` checks a workspace's snapshot.
+`sfk doctor --ext <name>` checks one external system on its own. `sfk check` reads all three files and `secrets.jsonc`: a typo in any key, a hook `when` used twice, a `project`, `npm` or `python` path outside your repos, a reference to a secret you don't have. Stackfork.Hosting checks its own parts, so the same check works for a C# and a TypeScript AppHost. `sfk check --explain api` shows where each of a service's variables comes from, without values. `sfk check <id>` checks a workspace's snapshot.
 
 `sfk stacks` lists registered stacks and `sfk stacks rm <name>` removes one. You can register several stacks. Workspace ids are unique per machine, so commands take just the id.

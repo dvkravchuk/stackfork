@@ -38,7 +38,7 @@ web          Running     Healthy    web     /        http://localhost:23000/
 
 `sfk ls --git` adds a line per repo: its branch, changed files, unpushed commits and how far it is ahead of or behind its base, as of the last fetch. `sfk ls <id> --diff api` lists the files the repo changed since it left its base, commits and uncommitted work together; `--json` adds the patch.
 
-`sfk targets <id> api.quotes=dev` picks the target a dependency starts on, before the first `sfk up` too, and keeps it across starts; a switch in the dashboard is kept the same way. `sfk targets <id>` lists each dependency with its targets and default, and `api.quotes=` goes back to the default. The choice lives in the workspace folder (main's in `~/.stackfork/targets/`), never in a repo.
+`sfk targets <id> api.quotes=dev` picks the target a dependency starts on, before the first `sfk up` too, and keeps it across starts; a switch in the dashboard is kept the same way. `sfk targets <id>` lists each dependency with its targets and default, and `api.quotes=` goes back to the default. The choice lives in the workspace folder (main's in `targets/` in the [stackfork folder](/stackfork/docs/install/#the-machine-config)), never in a repo.
 
 `sfk ls <id>` lists the resources: state, health, the repo each one runs from, its health check path (`none` when it has none), URLs and switch targets, and `otel` or `shared-ports` when the catalog says so. With `--json` each switch also says its default, the target chosen with `sfk targets`, and whether it is switched away from the default or unavailable; each resource also has `healthReason` (why its health checks fail), `startedAt` and `usedBy` (the services whose `uses` point at it).
 

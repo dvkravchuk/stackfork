@@ -29,8 +29,8 @@ public sealed class PortClaimsTests : IDisposable
     [Fact]
     public void ALiveHolderIsSkippedADeadOneIsTakenOver()
     {
-        using var parent = Process.GetCurrentProcess();
-        HeldBy(_ports[0], parent.Id == 1 ? 2 : 1);
+        using var other = LiveProcess();
+        HeldBy(_ports[0], other.Id);
         HeldBy(_ports[1], DeadPid());
         Assert.Equal(_ports[1], PortClaims.Claim(_dir, _ports, Me("web")));
     }
@@ -49,7 +49,8 @@ public sealed class PortClaimsTests : IDisposable
     {
         using var listener = new TcpListener(IPAddress.Loopback, _ports[0]);
         listener.Start();
-        HeldBy(_ports[1], 1);
+        using var other = LiveProcess();
+        HeldBy(_ports[1], other.Id);
         PortClaims.Claim(_dir, _ports, Me("first"));
         var e = Assert.Throws<InvalidOperationException>(() => PortClaims.Claim(_dir, _ports, Me("web")));
         Assert.Contains($"{_ports[0]}: in use by another process", e.Message);
@@ -77,6 +78,16 @@ public sealed class PortClaimsTests : IDisposable
     [InlineData("x", null)]
     public void Parse(string list, int[]? expected) =>
         Assert.Equal(expected, PortClaims.Parse(list.Length == 0 ? [] : list.Split(',')));
+
+    private sealed class Live(Process process) : IDisposable
+    {
+        public int Id => process.Id;
+        public void Dispose() { process.Kill(); process.WaitForExit(); process.Dispose(); }
+    }
+
+    private static Live LiveProcess() => new(Process.Start(OperatingSystem.IsWindows()
+        ? new ProcessStartInfo("ping") { ArgumentList = { "-n", "60", "127.0.0.1" }, RedirectStandardOutput = true }
+        : new ProcessStartInfo("sleep") { ArgumentList = { "60" } })!);
 
     private static int DeadPid()
     {

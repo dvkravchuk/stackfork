@@ -63,3 +63,5 @@ jobs:
       - run: dotnet build src/Stackfork.Hosting -c Release
       - run: dotnet test src/Stackfork.Hosting.Tests
       - run: sh samples/setup.sh "$RUNNER_TEMP/demo"
+      - if: runner.os == 'Linux'
+        run: cargo build --quiet --manifest-path samples/repos/catalog-api/Cargo.toml

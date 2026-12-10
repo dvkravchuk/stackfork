@@ -1,0 +1,67 @@
+{
+  "services": {
+    "shop-web": {
+      "npm": "shop-web",
+      "script": "dev",
+      "ports": { "http": 5400 },
+      "workspacePorts": { "http": 0 },
+      "home": "/",
+      "health": "/",
+      "env": { "PORT": "{self.http.targetPort}" },
+      "uses": { "gateway": { "env": { "GATEWAY_URL": "{url}" } } }
+    },
+
+    "admin-web": {
+      "npm": "admin-web",
+      "args": ["--", "--port", "{self.http.targetPort}"],
+      "ports": { "http": 5401 },
+      "workspacePorts": { "http": 1 },
+      "home": "/",
+      "health": "/",
+      "env": { "NG_CLI_ANALYTICS": "false" },
+      "uses": { "gateway": { "env": { "GATEWAY_URL": "{url}" } } }
+    },
+
+    "gateway": {
+      "npm": "gateway",
+      "ports": { "http": 5410 },
+      "health": "/health",
+      "env": { "PORT": "{self.http.targetPort}" },
+      "uses": { "orders-api": { "env": { "ORDERS_URL": "{url}" } } }
+    },
+
+    "orders-api": {
+      "python": "orders-api/app.py",
+      "ports": { "http": 5411 },
+      "health": "/health",
+      "env": { "PORT": "{self.http.targetPort}" },
+      "uses": { "catalog-api": { "default": "local" } }
+    },
+
+    "catalog-api": {
+      "command": "cargo",
+      "args": ["run", "--quiet"],
+      "cwd": "catalog-api",
+      "ports": { "http": 5412 },
+      "health": "/health",
+      "env": { "PORT": "{self.http.targetPort}" },
+      "uses": { "prices-api": { "env": { "PRICES_URL": "{url}" } } }
+    },
+
+    "prices-api": {
+      "npm": "prices-api",
+      "ports": { "http": 5413 },
+      "health": "/health",
+      "env": { "PORT": "{self.http.targetPort}" },
+      "uses": { "quotes": { "env": { "QUOTES_URL": "{url}" } } }
+    },
+
+    "quotes": {
+      "project": "quotes/quotes.csproj",
+      "ports": { "http": 5414 },
+      "health": "/health",
+      "url": "{self.http.url}/quote",
+      "env": { "QUOTES_NAMESPACE": "{workspace}" }
+    }
+  }
+}

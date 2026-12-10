@@ -61,7 +61,8 @@ const usageText = `stackfork: one isolated workspace per task (contract: REFEREN
 
 <id> defaults to $STACKFORK_WS, else the workspace the current directory is in; a workspace's stack is the one
 it was made in. Other commands (new, doctor, ext, check, main) take --stack <s>, else $STACKFORK_STACK, else the stack
-the current directory is in, else the default in ~/.stackfork/config.json.
+the current directory is in, else the default in ~/.stackfork/config.json. check and doctor also take
+--stack <folder> of a stack not registered yet.
 --json (every command but aspire and hook): NDJSON on stdout, the last line a result or an error (REFERENCE.md, Contract).
 sfk is the same command.`;
 
@@ -97,9 +98,9 @@ async function main(args: string[]): Promise<number> {
     };
     let r: Result;
     switch (args[0]) {
-      case 'doctor': r = await doctor(parse(0, ['--only', '--ext'], ['--follow', '--cached', '--cached-only'])); break;
+      case 'doctor': selection.folder = true; r = await doctor(parse(0, ['--only', '--ext'], ['--follow', '--cached', '--cached-only'])); break;
       case 'ext': r = await extCmd(parse(1, [], ['--reveal', '--copy', '--secrets'])); break;
-      case 'check': r = await checkCmd(parse(1, ['--explain'])); break;
+      case 'check': selection.folder = true; r = await checkCmd(parse(1, ['--explain'])); break;
       case 'new': r = await newCmd(parse(1, ['--base'])); break;
       case 'up': r = await up(Opts.parse(rest, 1, ['--expect'], ['--dry-run'])); break;
       case 'down': r = await down(Opts.parse(rest, 1, ['--expect'], ['--dry-run'])); break;

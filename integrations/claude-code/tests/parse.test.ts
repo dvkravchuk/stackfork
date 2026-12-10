@@ -4,8 +4,8 @@ import { ago, appStatus, appsCount, failingCount, hostPort, isDue, openFailure, 
 
 const ls = [
   { id: 'main', stack: 'acme', state: 'running', root: '/w', portStart: null, portEnd: null, dashboardUrl: 'https://d/main', apps: [{ service: 'web', url: 'http://l:4000/' }] },
-  { id: 'auth0', stack: 'acme', state: 'stopped', root: '/w/.workspaces/auth0', portStart: 23200, portEnd: 23299, dashboardUrl: null, apps: [{ service: 'web', url: 'http://l:23200/' }] },
-  { id: 'auth', stack: 'acme', state: 'running', root: '/w/.workspaces/auth', portStart: 23300, portEnd: 23399, dashboardUrl: 'https://d/auth', apps: [] },
+  { id: 'login-a', stack: 'acme', state: 'stopped', root: '/w/.workspaces/login-a', portStart: 23200, portEnd: 23299, dashboardUrl: null, apps: [{ service: 'web', url: 'http://l:23200/' }] },
+  { id: 'login', stack: 'acme', state: 'running', root: '/w/.workspaces/login', portStart: 23300, portEnd: 23399, dashboardUrl: 'https://d/login', apps: [] },
 ]
 
 test('sfk output: the last line decides, stderr when there is no JSON', async () => {
@@ -21,17 +21,17 @@ test('sfk output: the last line decides, stderr when there is no JSON', async ()
 test('sfk ls rows: a stopped workspace shows no app links', async () => {
   expect(toRows(ls).map(w => [w.id, w.isMain, w.apps.length])).toEqual([
     ['main', true, 1],
-    ['auth0', false, 0],
-    ['auth', false, 0],
+    ['login-a', false, 0],
+    ['login', false, 0],
   ])
 })
 
 test('a session finds its workspace by the deepest root, not a lookalike name', async () => {
-  expect(workspaceOf(ls, '/w/.workspaces/auth0/repos/Shop')?.id).toBe('auth0')
-  expect(workspaceOf(ls, '/w/.workspaces/auth')?.id).toBe('auth')
+  expect(workspaceOf(ls, '/w/.workspaces/login-a/repos/Shop')?.id).toBe('login-a')
+  expect(workspaceOf(ls, '/w/.workspaces/login')?.id).toBe('login')
   expect(workspaceOf(ls, '/w/Shop')?.id).toBe('main')
   expect(workspaceOf(ls, '/elsewhere')).toBeNull()
-  expect(workspaceOf(ls, '/w/.workspaces/auth0')?.apps).toEqual([])
+  expect(workspaceOf(ls, '/w/.workspaces/login-a')?.apps).toEqual([])
   expect(workspaceOf(ls, '/w')?.apps).toEqual([{ service: 'web', url: 'http://l:4000/' }])
 })
 
@@ -49,16 +49,16 @@ test('session age reads as minutes, hours, then days', async () => {
 })
 
 test('sfk open: a target that did not open fails the action', async () => {
-  expect(openFailure({ id: 'auth0-2', opened: [{ target: 'code', ok: true, detail: null }] })).toBeNull()
-  expect(openFailure({ id: 'auth0-2', opened: [{ target: 'code', ok: false, detail: null }, { target: 'dashboard', ok: false, detail: 'not running' }] })).toBe(
+  expect(openFailure({ id: 'login-b', opened: [{ target: 'code', ok: true, detail: null }] })).toBeNull()
+  expect(openFailure({ id: 'login-b', opened: [{ target: 'code', ok: false, detail: null }, { target: 'dashboard', ok: false, detail: 'not running' }] })).toBe(
     'code failed; not running',
   )
   expect(openFailure(undefined)).toBeNull()
 })
 
 test('rows: this session first, then running, then the rest in ls order', async () => {
-  expect(ordered(toRows(ls), 'auth0').map(w => w.id)).toEqual(['auth0', 'main', 'auth'])
-  expect(ordered(toRows(ls), undefined).map(w => w.id)).toEqual(['main', 'auth', 'auth0'])
+  expect(ordered(toRows(ls), 'login-a').map(w => w.id)).toEqual(['login-a', 'main', 'login'])
+  expect(ordered(toRows(ls), undefined).map(w => w.id)).toEqual(['main', 'login', 'login-a'])
 })
 
 const resource = (name: string, state: string, health: string | null) => ({ name, state, health, urls: [] })
@@ -110,19 +110,19 @@ test('doctor counts what breaks this workspace and folds unreachable systems int
     c('vpn', 'fail', 'VPN ACME-DEV-VPN not connected'),
     c('hosting', 'warn', 'Stackfork.Hosting 1.0.0, stackfork 0.0.0'),
     c('check', 'fail', 'services.jsonc: broken'),
-    c('hooks', 'fail', 'auth0-2: /old/node is gone; auth0: /old/cli.js is not this stackfork (stackfork heal)'),
+    c('hooks', 'fail', 'login-b: /old/node is gone; login-a: /old/cli.js is not this stackfork (stackfork heal)'),
     c('ports:pool', 'fail', 'no windows left'),
     c('dev-ledger', 'fail', 'http://192.0.2.50:9012  unreachable'),
     c('sql-dev', 'fail', '192.0.2.97:1433  unreachable'),
     c('login.microsoftonline.com:443', 'fail', 'unreachable'),
   ]
-  expect(problemsOf(checks, ['services.jsonc: shop-web has no project'], 'auth0-2')).toEqual([
+  expect(problemsOf(checks, ['services.jsonc: shop-web has no project'], 'login-b')).toEqual([
     { what: "yarn (missing, or 'yarn --version' fails)" },
     { what: 'VPN ACME-DEV-VPN not connected · +3 systems unreachable', fix: 'Turn the VPN on.' },
     { what: 'hooks: /old/node is gone', fix: 'Its guards are off until you run', cmd: 'sfk heal', after: 'in a terminal.' },
     { what: 'check: services.jsonc: shop-web has no project' },
   ])
-  expect(problemsOf(checks.filter(x => x.name !== 'vpn' && x.name !== 'yarn'), [], 'auth')).toEqual([])
+  expect(problemsOf(checks.filter(x => x.name !== 'vpn' && x.name !== 'yarn'), [], 'login')).toEqual([])
 })
 
 test('the machine-wide count folds the systems behind a VPN that is down into the VPN, like the band', async () => {

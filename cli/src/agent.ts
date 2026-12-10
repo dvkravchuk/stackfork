@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { alive, claudeDir, cliJs, coreFiles, entryStack, home, hub, isId, loadWs, mainCheckout, nameEq, nameKey, nodeExe, P, pkgDir, readRegistry, stackOfWs, stacks, useStack, win, wsAt, wss, type Result, type Ws } from './core.js';
+import { alive, claudeDir, cliJs, coreFiles, entryStack, home, hub, isId, loadWs, mainCheckout, nameEq, nameKey, nodeExe, P, packageSkills, pkgDir, readRegistry, stackOfWs, stacks, useStack, win, wsAt, wss, type Result, type Ws } from './core.js';
 import { isObj, objs, opt, parseJsonc, readText, say, strArr, warn, writeJson, type Json, type JsonObject } from './output.js';
 import { envVar, firstLine, isDir, isFile, isUnder, openUrl, run, samePath, tryRun } from './proc.js';
 
@@ -49,9 +49,9 @@ function claudeSettings(id: string): JsonObject {
   };
 }
 
-// The links `stacks add` makes in Claude's skills folder: the package's skill and the stack's own.
+// The links `stacks add` makes in Claude's skills folder: the package's skills and the stack's own.
 function skillLinks(): string[] {
-  return ['stackfork', ...P().skills.map((k) => path.basename(path.resolve(P().stackDir, k)))].map((n) => path.join(claudeDir(), 'skills', n));
+  return [...packageSkills, ...P().skills.map((k) => path.basename(path.resolve(P().stackDir, k)))].map((n) => path.join(claudeDir(), 'skills', n));
 }
 
 // Hooks written by a node or package that has moved since (an update, nvm) are pointed at this node and cli.js, and

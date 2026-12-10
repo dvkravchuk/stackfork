@@ -1,0 +1,6 @@
+{
+  "catalog-api": {
+    "env": { "CATALOG_URL": "{url}" },
+    "dev": { "url": "https://example.com/", "health": "/" }
+  }
+}

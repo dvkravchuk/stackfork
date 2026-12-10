@@ -1,0 +1,270 @@
+---
+title: Languages
+description: Run .NET, Node, TypeScript, React, Angular, Python and Rust services side by side in one stack.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A stack can mix languages. Each service in `services.jsonc` names how it runs with one key, and stackfork hands it to Aspire's own integration where Aspire has one. Your repos need nothing from stackfork: each one still starts on its own with `dotnet run`, `npm start`, `python app.py` or `cargo run`.
+
+| Key | Runs | Aspire API |
+| --- | --- | --- |
+| `project` | a .NET project | `AddProject` |
+| `npm` | a `package.json` script, with npm | `AddJavaScriptApp` + `WithNpm` |
+| `yarn` | a `package.json` script, with yarn | `AddJavaScriptApp` + `WithYarn` |
+| `python` | a Python script, in the app's `.venv` | `AddPythonApp` |
+| `command` | any program on `PATH`, in the stack folder or in `cwd` | `AddExecutable` |
+| `image` | a container image, see [Containers](#containers) | `AddContainer` |
+| `dockerfile` | a container built from a repo's Dockerfile | `AddDockerfile` |
+
+A service has exactly one of them. Paths (`project`, `npm`, `yarn`, `python`, `dockerfile`, `cwd`) start with a repo's `folder` from `stack.jsonc`, so main runs the main checkout and a workspace runs its own worktree. `script` picks the `package.json` script for `npm` and `yarn` (default `start`), and `args` go after it.
+
+## Tell the service its port
+
+Aspire tells a .NET project its port. Any other service reads it from a variable or an argument you set, so the same code listens on main's port and on the workspace's:
+
+```jsonc
+"env": { "PORT": "{self.http.targetPort}" }
+```
+
+The samples read `PORT` and fall back to their main port when it is unset, so they also start on their own.
+
+## The polyglot sample
+
+`samples/setup.sh` also creates `Polyglot.Stack` and its repos. Each service has a `/health` endpoint and calls the next one, so every `uses` entry shows a target:
+
+```
+shop-web (React) ─┐
+admin-web (Angular) ┴─▶ gateway (TypeScript) ─▶ orders-api (Python) ─▶ catalog-api (Rust) ─▶ prices-api (Node) ─▶ quotes (.NET)
+```
+
+`orders-api.catalog-api` has a second target, `dev` (`https://example.com/` in `externals.jsonc`), to try a switch on.
+
+The two web apps need their packages once, in the main checkouts. Workspaces copy `node_modules` from there (`copy` in `stack.jsonc`).
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+```sh
+stackfork/samples/setup.sh ~/demo
+(cd ~/demo/repos/shop-web && npm install)
+(cd ~/demo/repos/admin-web && npm install)
+sfk stacks add ~/demo/Polyglot.Stack --name polyglot
+sfk doctor --stack polyglot
+```
+
+</TabItem>
+<TabItem label="Linux">
+
+```sh
+stackfork/samples/setup.sh ~/demo
+(cd ~/demo/repos/shop-web && npm install)
+(cd ~/demo/repos/admin-web && npm install)
+sfk stacks add ~/demo/Polyglot.Stack --name polyglot
+sfk doctor --stack polyglot
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+In Git Bash:
+
+```sh
+stackfork/samples/setup.sh ~/demo
+(cd ~/demo/repos/shop-web && npm install)
+(cd ~/demo/repos/admin-web && npm install)
+sfk stacks add ~/demo/Polyglot.Stack --name polyglot
+sfk doctor --stack polyglot
+```
+
+</TabItem>
+</Tabs>
+
+Then start it from the stack folder, so `sfk` picks this stack, and start the services you want. They start on demand; `sfk ls` shows each one's target.
+
+```sh
+cd ~/demo/Polyglot.Stack
+sfk up main
+sfk aspire resource gateway start
+sfk ls main
+sfk targets main orders-api.catalog-api=dev
+```
+
+`sfk doctor` checks the tools the services need: `npm`, `yarn`, `python3` (`python` on Windows) and each `command` service's program, such as `cargo`.
+
+## .NET
+
+```jsonc title="services.jsonc"
+"quotes": {
+  "project": "quotes/quotes.csproj",
+  "ports": { "http": 5414 },
+  "health": "/health",
+  "url": "{self.http.url}/quote"
+}
+```
+
+On its own: `dotnet run` in `quotes`. `launchProfile` picks a profile from `Properties/launchSettings.json`.
+
+## Node (JavaScript)
+
+```jsonc title="services.jsonc"
+"prices-api": {
+  "npm": "prices-api",
+  "ports": { "http": 5413 },
+  "health": "/health",
+  "env": { "PORT": "{self.http.targetPort}" },
+  "uses": { "quotes": { "env": { "QUOTES_URL": "{url}" } } }
+}
+```
+
+On its own: `npm start` in `prices-api`, which runs `node server.js`. A repo that uses yarn takes `"yarn"` in place of `"npm"`.
+
+## TypeScript (Node)
+
+```jsonc title="services.jsonc"
+"gateway": {
+  "npm": "gateway",
+  "ports": { "http": 5410 },
+  "health": "/health",
+  "env": { "PORT": "{self.http.targetPort}" },
+  "uses": { "orders-api": { "env": { "ORDERS_URL": "{url}" } } }
+}
+```
+
+On its own: `npm start` in `gateway`. Its `start` script is `node --experimental-strip-types server.ts`, so it needs no build step (Node 22.6 or later). A repo that compiles first keeps doing so in its own script.
+
+## React (Vite)
+
+```jsonc title="services.jsonc"
+"shop-web": {
+  "npm": "shop-web",
+  "script": "dev",
+  "ports": { "http": 5400 },
+  "workspacePorts": { "http": 0 },
+  "home": "/",
+  "health": "/",
+  "env": { "PORT": "{self.http.targetPort}" },
+  "uses": { "gateway": { "env": { "GATEWAY_URL": "{url}" } } }
+}
+```
+
+On its own: `npm run dev` in `shop-web`. `vite.config.js` reads `PORT` for the dev server and proxies `/api` to `GATEWAY_URL`. The browser code calls `/api/` and never needs the gateway's URL, which differs in every workspace.
+
+## Angular
+
+```jsonc title="services.jsonc"
+"admin-web": {
+  "npm": "admin-web",
+  "args": ["--", "--port", "{self.http.targetPort}"],
+  "ports": { "http": 5401 },
+  "workspacePorts": { "http": 1 },
+  "home": "/",
+  "health": "/",
+  "env": { "NG_CLI_ANALYTICS": "false" },
+  "uses": { "gateway": { "env": { "GATEWAY_URL": "{url}" } } }
+}
+```
+
+On its own: `npm start` in `admin-web`, which runs `ng serve` from the repo's own `@angular/cli`, on the port in `angular.json`. The port comes as an argument here: npm passes what follows `--` on to the script. `proxy.conf.mjs` proxies `/api` to `GATEWAY_URL`.
+
+## Python
+
+```jsonc title="services.jsonc"
+"orders-api": {
+  "python": "orders-api/app.py",
+  "ports": { "http": 5411 },
+  "health": "/health",
+  "env": { "PORT": "{self.http.targetPort}" },
+  "uses": { "catalog-api": { "default": "local" } }
+}
+```
+
+Aspire runs the script with the Python in `.venv` next to it. It creates `.venv` on the first start when it is missing, and installs `requirements.txt` or `pyproject.toml` when the folder has one. The sample uses the standard library only.
+
+On its own:
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+```sh
+python3 app.py
+```
+
+</TabItem>
+<TabItem label="Linux">
+
+```sh
+python3 app.py
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+```powershell
+py app.py
+```
+
+</TabItem>
+</Tabs>
+
+## Rust
+
+Aspire has no Rust integration of its own, so a Rust service is a `command` that runs `cargo` in its repo:
+
+```jsonc title="services.jsonc"
+"catalog-api": {
+  "command": "cargo",
+  "args": ["run", "--quiet"],
+  "cwd": "catalog-api",
+  "ports": { "http": 5412 },
+  "health": "/health",
+  "env": { "PORT": "{self.http.targetPort}" },
+  "uses": { "prices-api": { "env": { "PRICES_URL": "{url}" } } }
+}
+```
+
+On its own: `cargo run` in `catalog-api`. The same shape runs any language with a CLI: `go run .`, `mvn spring-boot:run`, `bundle exec rails server`. Without `cwd` a command runs in the stack folder, which suits a tool such as `redis-server`.
+
+## In a workspace
+
+- **Packages.** `npm` and `yarn` services start without installing. Copy `node_modules` from main with `copy` in `stack.jsonc`, run the install in `setup`, or run the resource's install command: `sfk aspire resource shop-web install-npm-deps`.
+- **Python.** Each worktree gets its own `.venv` on its first start.
+- **Build output.** `sfk rm` deletes `node_modules`, `dist`, `.angular`, `.venv`, `__pycache__` and `target` in a worktree without asking, when git ignores them.
+
+## Containers
+
+stackfork needs no Docker: services run as plain processes. A container is opt-in, per service, and only a stack that has one needs Docker or Podman.
+
+```jsonc title="Sample.Stack/services.jsonc"
+"redis-container": {
+  "image": "redis:7",
+  "ports": { "tcp": 6381 },
+  "containerPorts": { "tcp": 6379 }
+}
+```
+
+- `image` is the image to run, with its tag.
+- `ports` is the host port in main, `containerPorts` the port the container listens on inside. A workspace moves only the host port: into its window at a `workspacePorts` offset, else to a free port of the window, so two workspaces never collide. An endpoint only in `containerPorts` gets a free host port in main too.
+- `env`, `args` (passed to the image's command), `uses`, `health`, `home` and `autoStart` work as for any service. Other services reach it on the host port, such as `localhost:{redis-container.tcp.port}`.
+
+`dockerfile` builds the image from a Dockerfile in a repo; its folder is the build context, so a workspace builds its own worktree:
+
+```jsonc title="services.jsonc"
+"shop-api": {
+  "dockerfile": "shop-api/Dockerfile",
+  "ports": { "http": 5480 },
+  "containerPorts": { "http": 8080 },
+  "health": "/health"
+}
+```
+
+In the sample, `api` has a `redis` switch: `local` (a `redis-server` process, the default) or `container`. To try the container:
+
+```sh
+cd ~/demo/Sample.Stack
+sfk up main
+sfk aspire resource redis-container start
+sfk targets main api.redis=container
+```
+
+`sfk doctor` adds Aspire's container runtime row only when a stack has an `image` or `dockerfile` service, and a runtime that doesn't answer is a warning, not a failure. Aspire picks Docker, then Podman; `ASPIRE_CONTAINER_RUNTIME=podman` picks Podman.

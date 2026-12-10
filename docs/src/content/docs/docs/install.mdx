@@ -5,18 +5,32 @@ description: Install the stackfork CLI, then fork the sample stack in a few minu
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Install the stackfork CLI, then fork the sample stack in a few minutes.
+Install the stackfork CLI, then fork the sample stack in a few minutes. By the end of this page, `sfk doctor` checks a sample stack of three small repos, ready for your first workspace.
 
 ## Requirements
 
 - Node 22.13 or later: the CLI is a plain Node package
-- .NET 11 SDK and Aspire CLI 17, for your stack
+- .NET 11 SDK and Aspire CLI 17, for the AppHost
 - git
-- macOS or Windows. Linux works too.
+- the toolchains of your services: npm, Python, cargo and so on (see [Languages](/stackfork/docs/languages/))
 
-:::note[Windows]
-Hooks and setup commands run in Git for Windows' `sh`, so install Git for Windows.
-:::
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+Nothing more. `sfk ext --copy` uses `pbcopy`, and `sfk doctor` checks a VPN with `scutil`.
+
+</TabItem>
+<TabItem label="Linux">
+
+`sfk ext --copy` needs `wl-copy` (Wayland) or `xclip`, `sfk open` needs `xdg-open`, and `sfk doctor` checks a VPN with `nmcli` (NetworkManager). There is no Claude Desktop on Linux, so `sfk open --claude` starts a Claude Code CLI session.
+
+</TabItem>
+<TabItem label="Windows">
+
+Install [Git for Windows](https://gitforwindows.org/): hooks and `setup` commands run in its `sh`, and the samples' `setup.sh` runs in Git Bash. `sfk doctor` checks a VPN with `rasdial` and the ports Windows reserves with `netsh`.
+
+</TabItem>
+</Tabs>
 
 ## Install the CLI
 
@@ -65,7 +79,10 @@ Everything in these docs uses `sfk`.
 
 ## Try the sample stack
 
-Clone the repo and run `samples/setup.sh ~/demo`. On Windows, run it from Git Bash.
+Clone the repo and run `samples/setup.sh ~/demo`.
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
 
 ```sh
 git clone https://github.com/dvkravchuk/stackfork.git
@@ -74,7 +91,32 @@ sfk stacks add ~/demo/Sample.Stack --name sample
 sfk doctor
 ```
 
-`setup.sh` copies three small repos, `api`, `quotes` and `web`, into `~/demo` as git repos with a local origin, next to `Sample.Stack` and a local NuGet feed.
+</TabItem>
+<TabItem label="Linux">
+
+```sh
+git clone https://github.com/dvkravchuk/stackfork.git
+stackfork/samples/setup.sh ~/demo
+sfk stacks add ~/demo/Sample.Stack --name sample
+sfk doctor
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+In Git Bash:
+
+```sh
+git clone https://github.com/dvkravchuk/stackfork.git
+stackfork/samples/setup.sh ~/demo
+sfk stacks add ~/demo/Sample.Stack --name sample
+sfk doctor
+```
+
+</TabItem>
+</Tabs>
+
+`setup.sh` copies the sample repos into `~/demo/repos` as git repos with a local origin, next to two stacks: `Sample.Stack` (three .NET services, `api`, `quotes` and `web`, and a Redis) and `Polyglot.Stack` (React, Angular, TypeScript, Python, Rust, Node and .NET; see [Languages](/stackfork/docs/languages/)).
 
 You run `sfk stacks add` and `sfk stacks rm` yourself: inside a Claude session they refuse, since they decide which stack the workspace rules trust. `sfk stacks add` writes the stack into the machine config and links skills for Claude into `~/.claude/skills`: the generic `stackfork` skill that comes with the package, and the folders in the stack's `skills[]`. On Windows the link is a junction, or a copy where neither works; run `stacks add` again after an update to refresh a copy.
 
@@ -82,7 +124,31 @@ Next, [look at what a stack is made of](/stackfork/docs/configure/), or skip to 
 
 ## The machine config
 
-`sfk stacks add` creates it; the rest you add by hand. It lives in `~/.stackfork/config.json`, on Windows `%LOCALAPPDATA%\stackfork\config.json`; `STACKFORK_HOME` moves the folder.
+`sfk stacks add` creates it; the rest you add by hand. It is `config.json` in the stackfork folder, which also holds the registry, the workspaces' snapshots and the chosen targets. `STACKFORK_HOME` moves the folder.
+
+<Tabs syncKey="os">
+<TabItem label="macOS">
+
+```sh
+~/.stackfork/config.json
+```
+
+</TabItem>
+<TabItem label="Linux">
+
+```sh
+~/.stackfork/config.json
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+```powershell
+%LOCALAPPDATA%\stackfork\config.json
+```
+
+</TabItem>
+</Tabs>
 
 | Key | What it does | Default |
 | --- | --- | --- |
@@ -96,7 +162,7 @@ Next, [look at what a stack is made of](/stackfork/docs/configure/), or skip to 
 
 Add `"agent": "claude"` to the machine config.
 
-```json title="~/.stackfork/config.json" {6}
+```json title="config.json" {6}
 {
   "stacks": { "sample": "~/demo/Sample.Stack" },
   "default": "sample",
