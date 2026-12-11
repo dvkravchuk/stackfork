@@ -27,6 +27,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm ci && npm run build
         working-directory: cli
+      - run: node tests/release.mjs
       - if: runner.os != 'Windows'
         uses: actions/setup-dotnet@v6
         with:

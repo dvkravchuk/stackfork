@@ -8,60 +8,59 @@ permissions:
   contents: read
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/release.mjs --check "${GITHUB_REF_NAME#v}"
+
   test:
+    needs: check
     uses: ./.github/workflows/ci.yml
 
   publish-npm:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: test
     runs-on: ubuntu-latest
     environment: release
     permissions:
       contents: read
       id-token: write
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@11
       - working-directory: cli
         run: |
           V="${GITHUB_REF_NAME#v}"
-          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "bad version '$V'"; exit 1; }
           if npm view "stackfork@$V" version >/dev/null 2>&1; then echo "stackfork@$V already published"; exit 0; fi
           npm ci
-          npm version "$V" --no-git-tag-version
           tag=(); [[ "$V" == *-* ]] && tag=(--tag next)
           npm publish --provenance --access public "${tag[@]}"
 
   publish-nuget:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: test
     runs-on: ubuntu-latest
     environment: release
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
-      - id: code
-        run: |
-          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          if [[ -n "$(find src/Stackfork.Hosting -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*')" ]]; then
-            echo "has=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::src/Stackfork.Hosting has no code yet, not publishing it to nuget.org"
-          fi
-      - if: steps.code.outputs.has == 'true'
-        run: dotnet pack src/Stackfork.Hosting -c Release -p:Version="${{ steps.code.outputs.version }}" -o out
-      - if: steps.code.outputs.has == 'true'
-        run: dotnet nuget push "out/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+      - run: dotnet pack src/Stackfork.Hosting -c Release -o out
+      - id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - run: dotnet nuget push "out/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: [publish-npm, publish-nuget]
     runs-on: ubuntu-latest
     permissions:
@@ -70,7 +69,18 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v7
       - run: |
           V="${GITHUB_REF_NAME#v}"
+          node scripts/release.mjs --notes "$V" > "$RUNNER_TEMP/notes.md"
           pre=(); [[ "$V" == *-* ]] && pre=(--prerelease)
-          gh release create "v$V" --target "$GITHUB_SHA" --title "v$V" --generate-notes "${pre[@]}"
+          gh release create "v$V" --verify-tag --title "v$V" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes "${pre[@]}"
+
+  docs:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs.yml
