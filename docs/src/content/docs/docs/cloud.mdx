@@ -1,0 +1,93 @@
+---
+title: Cloud sessions
+description: Run the whole stack inside a cloud agent session (Claude Code on the web), with targets, secrets from the environment, and logs and traces for the agent.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+stackfork runs in cloud agent sessions too, such as Claude Code on the web. The agent gets the same thing it gets on your machine: the whole stack with one command, each dependency on the target you pick, secrets from the environment, and every service's logs, traces and state.
+
+## What a cloud session gets
+
+Each cloud task already runs in a container of its own, so stackfork runs the stack as **main**, over the session's clones, on the stack's usual ports. It finds the stack from the session's folder; nothing is registered.
+
+| | In a cloud session |
+| --- | --- |
+| `sfk up`, `sfk down` | the stack, no id needed; `down` also cleans up what hooks made on shared systems |
+| `sfk targets`, `sfk ls`, `sfk url`, `sfk path`, `sfk aspire`, `sfk ext`, `sfk check`, `sfk config get/write/edit` | as on your machine |
+| `sfk doctor` | no VPN check; a host the session's network blocks gets a hint |
+| Secrets | environment variables of the cloud environment, not `secrets.jsonc` |
+| `{workspace}` in names | `cloud-<8 hex>`, the session's name, so parallel sessions don't share queues or topics on a shared dev system |
+| `sfk new`, `rm`, `gc`, `open`, `sessions`, `heal`, `ui`, `--follow` | not available (error code `cloud`) |
+
+The mode comes from `STACKFORK_MODE` (`cloud` or `local`), else `"mode"` in `~/.stackfork/config.json`, else `cloud` when `CLAUDE_CODE_REMOTE=true`, which Claude Code on the web sets. `sfk --version` shows it.
+
+## Set up a cloud environment
+
+<Steps>
+
+1. **Add the repositories.** Attach the stack's repo and every product repo to the session, so they are cloned side by side. A clone whose folder differs from `repos[].folder` is found with `repos[].remote` (`owner/name`).
+
+2. **Allow the .NET download.** The Aspire AppHost needs the .NET SDK, which comes from `builds.dotnet.microsoft.com`. Add it to the environment's allowed domains (Custom network access), with the hosts of any deployed system a dependency should reach.
+
+3. **Paste the setup script.** On your machine, in the stack folder:
+
+   ```sh
+   sfk cloud script
+   ```
+
+   It prints a script that installs the .NET SDK, the Aspire CLI, stackfork and the stack's tools, and pulls its container images. Paste it into the environment's setup script. The environment caches what it installs.
+
+4. **Add the secrets.** On your machine:
+
+   ```sh
+   sfk cloud env            # the variable names
+   sfk cloud env --reveal   # with the values
+   ```
+
+   Paste the lines you need into the environment's variables. Use dev values only: everyone who uses the environment, the agent included, can read them.
+
+5. **Run it.** In the session:
+
+   ```sh
+   sfk doctor
+   sfk up
+   ```
+
+</Steps>
+
+## Secrets
+
+A cloud session reads secrets in the form .NET reads configuration:
+
+| In `secrets.jsonc` / `personal.jsonc` | Environment variable |
+| --- | --- |
+| `ConnectionStrings:Db` | `ConnectionStrings__Db` |
+| `Secrets:QuotesKey` | `Secrets__QuotesKey` |
+| `Personal:Email` | `Personal__Email` |
+| `Services:api:uses:quotes:default` | `Services__api__uses__quotes__default` |
+
+The variables go over `secrets.jsonc` and `personal.jsonc`, which are optional in a cloud session. A name with `-` in it (`Secrets__quotes-dev`) passes through bash but not through `sh`, so prefer names without one. `sfk ext` and `sfk doctor` read the same values and still hide them unless asked.
+
+## When a dependency is out of reach
+
+A cloud session reaches only the hosts its network allows, over HTTPS. A dev system behind a VPN, or one on a port the network doesn't pass, is out of reach. Start that dependency locally instead, for every cloud session, with a `cloud` section in `stack.jsonc`:
+
+```jsonc title="stack.jsonc"
+"cloud": {
+  "targets": { "rabbitmq": "local", "api.quotes": "dev" },  // <dependency> or <service>.<dependency>
+  "skip": ["windows-only-service"],                        // services that don't start here
+  "tools": ["jq"]                                          // more for sfk cloud script
+}
+```
+
+`sfk targets <service>.<dependency>=<target>` still switches one dependency for the session.
+
+## Hooks on shared systems
+
+A hook's `up` that makes something under `{workspace}` on a shared system makes it under the session's name. A cloud container just disappears, so `sfk down` runs the `rm` of every hook whose `up` ran; `sfk down --keep` leaves them. The stackfork skill asks the agent to run `sfk down` before the task ends.
+
+## Limits
+
+- One stack per session, on its usual ports.
+- Docker is installed but not running; `sfk up` starts its daemon when a service is a container.

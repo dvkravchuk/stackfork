@@ -121,7 +121,7 @@ internal static class RepoResources
         return () =>
         {
             var self = new Scope(builder, catalog, resource.Resource.Name);
-            var args = builder.Stack().Workspace is null ? service.Args : [.. service.Args, .. service.WorkspaceArgs];
+            var args = builder.Stack().Workspace is not { MovesPorts: true } ? service.Args : [.. service.Args, .. service.WorkspaceArgs];
             if (args.Length > 0)
             {
                 resource.WithArgs(ctx =>

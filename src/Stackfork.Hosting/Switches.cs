@@ -17,7 +17,8 @@ internal static class Switches
     {
         var name = resource.Resource.Name;
         var self = new Scope(builder, catalog, name);
-        var inWorkspace = builder.Stack().Workspace is not null;
+        // workspaceEnv follows the moved ports; a named stack on the usual ports (a cloud session) is main for it.
+        var inWorkspace = builder.Stack().Workspace is { MovesPorts: true };
 
         // Read at every start, so a personal Services:<name>:env override in personal.jsonc applies on restart.
         resource.WithEnvironment(ctx =>

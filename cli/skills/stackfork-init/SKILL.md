@@ -256,3 +256,11 @@ Tell the user, in this order:
 4. The guesses to check (ports, default targets, left-out services) and the hooks you didn't write.
 
 If the stack folder should be its own git repo, say so; don't `git init` it unasked.
+
+**In a cloud session** (`sfk --version` says `mode: cloud`) the hand-over differs: nothing is registered, so skip
+step 1. Secrets go in the cloud environment's variables, not secrets.jsonc: `sfk cloud env` lists the names
+(`Secrets__<name>`, `ConnectionStrings__<name>`), which the user sets in the environment's settings, with dev values
+only. `sfk cloud script` prints the environment's setup script (.NET, Aspire, sfk, the stack's tools and images);
+give it to the user to paste, with the allowed domain it names. Add a `cloud` section to stack.jsonc when a
+dependency is out of the session's reach (`"targets": { "<dependency>": "local" }`) or a service can't run on Linux
+(`"skip": ["<service>"]`). Then `sfk doctor` and `sfk up`.

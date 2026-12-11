@@ -49,12 +49,13 @@ public static class StackHost
         // secrets.jsonc, then personal.jsonc over it. A snapshot has neither: Workspace:Secrets and Workspace:Personal
         // name main's, and the workspace file is loaded again after them so its values win.
         // Absolute paths: a TypeScript AppHost's configuration has another base path.
-        var workspaceFile = Path.Combine(appHostDir, "appsettings.Workspace.json");
+        var workspaceFile = WorkspaceFileOf(appHostDir);
         config.AddJsonFile(workspaceFile, optional: true);
         var inWorkspace = !string.IsNullOrEmpty(config["Workspace:Secrets"]);
         config.AddJsonFile(StackContext.SecretsOf(config, stackDir), optional: !inWorkspace, reloadOnChange: true);
         config.AddJsonFile(StackContext.PersonalOf(config, stackDir), optional: true, reloadOnChange: true);
         config.AddJsonFile(workspaceFile, optional: true);
+        if (WorkspaceConfig.IsCloud(config["Workspace:Mode"])) AddCloud(config);
 
         var workspaceName = config["Workspace:Name"];
         config.AddInMemoryCollection([
@@ -62,5 +63,43 @@ public static class StackHost
         ]);
 
         StackContext.Create(builder);
+    }
+
+    // appsettings.Workspace.json next to the AppHost, or the file STACKFORK_WORKSPACE names: a cloud session's, which the
+    // CLI keeps out of the clone, so a stack with an AppHost of its own runs there too.
+    internal static string WorkspaceFileOf(string appHostDir) =>
+        Environment.GetEnvironmentVariable("STACKFORK_WORKSPACE") is { Length: > 0 } file ? Path.GetFullPath(file) : Path.Combine(appHostDir, "appsettings.Workspace.json");
+
+    // The sections of secrets.jsonc and personal.jsonc, which a cloud session's environment variables give instead.
+    internal static readonly string[] LocalSections = ["ConnectionStrings", "Secrets", "Personal", "Services"];
+
+    // A cloud session: stack.jsonc's "cloud" targets and skip as defaults, then the environment's variables in the
+    // sections of secrets.jsonc and personal.jsonc (ConnectionStrings__Db, Secrets__X) over every file.
+    private static void AddCloud(ConfigurationManager config)
+    {
+        var defaults = new List<KeyValuePair<string, string?>>();
+        var services = config.GetSection("services").GetChildren().ToList();
+        foreach (var target in config.GetSection("cloud:targets").GetChildren())
+        {
+            // "<dependency>" is every service's use of it; "<service>.<dependency>" one service's.
+            var (service, dependency) = target.Key.Split('.', 2) is [var s, var d] ? (s, d) : (null, target.Key);
+            foreach (var use in services.Where(s => service is null || s.Key == service)
+                         .SelectMany(s => s.GetSection("uses").GetChildren().Select(u => (Service: s.Key, Use: u.Key)))
+                         .Where(u => u.Use == dependency))
+            {
+                defaults.Add(new($"services:{use.Service}:uses:{use.Use}:default", target.Value));
+            }
+        }
+        foreach (var skipped in config.GetSection("cloud:skip").GetChildren().Select(c => c.Value).Where(v => services.Any(s => s.Key == v)))
+        {
+            defaults.Add(new($"services:{skipped}:autoStart", "false"));
+        }
+        config.AddInMemoryCollection(defaults);
+
+        var fromEnv = Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
+            .Select(e => (Key: ((string)e.Key).Replace("__", ":"), Value: e.Value as string))
+            .Where(e => LocalSections.Any(section => e.Key.StartsWith(section + ":", StringComparison.OrdinalIgnoreCase)))
+            .Select(e => new KeyValuePair<string, string?>(e.Key, e.Value));
+        config.AddInMemoryCollection(fromEnv);
     }
 }

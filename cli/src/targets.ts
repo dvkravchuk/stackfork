@@ -4,6 +4,7 @@ import { child, externals } from './ext.js';
 import { needModule } from './modules.js';
 import { isObj, opt, parseJsonc, progress, readText, say, warn, writeJson, type Json, type JsonObject } from './output.js';
 import { envVar, firstLine, isFile, tryRun } from './proc.js';
+import { isCloud } from './cloud.js';
 import { appHostArgs, mainStack, ps, resolveWs, runs, wsStack } from './workspaces.js';
 
 export type Use = { service: string; dep: string; from: string; kind: 'service' | 'external' | 'own'; targets: string[]; default: string | null };
@@ -30,12 +31,21 @@ export function usesOf(dir: string, s: StackConfig = P()): Use[] {
     const isService = Object.hasOwn(svcs, from);
     const targets = [...new Set([...(isService ? ['local'] : []), ...(isObj(e) ? Object.keys(e).filter((k) => !same(k, 'env')) : []),
       ...(isObj(use.envByTarget) ? Object.keys(use.envByTarget) : [])])].sort();
-    const set = local.map((l) => opt(at(l, 'Services', service, 'uses', dep, 'default'))).find((d) => d !== undefined);
+    const set = cloudDefault(s, service, dep) ?? local.map((l) => opt(at(l, 'Services', service, 'uses', dep, 'default'))).find((d) => d !== undefined);
     return {
       service, dep, from, kind: isService ? 'service' : isObj(e) ? 'external' : 'own', targets,
       default: set ?? opt(use.default) ?? (targets.length === 1 ? targets[0]! : null),
     };
   }));
+}
+
+// As the AppHost reads it in a cloud session: an environment variable Services__<service>__uses__<dep>__default, else
+// stack.jsonc's cloud.targets ("<service>.<dep>", then "<dep>"), over secrets.jsonc and personal.jsonc.
+function cloudDefault(s: StackConfig, service: string, dep: string): string | undefined {
+  if (!isCloud()) return undefined;
+  const want = `SERVICES__${service}__USES__${dep}__DEFAULT`.toUpperCase();
+  const env = Object.entries(process.env).find(([k]) => k.toUpperCase() === want)?.[1];
+  return env || s.cloud.targets[`${service}.${dep}`] || s.cloud.targets[dep];
 }
 
 // Never in the stack's or a product's repo: a workspace's in its folder (rm deletes it), main's in the hub by registry name.

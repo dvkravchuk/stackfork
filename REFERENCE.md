@@ -247,8 +247,14 @@ exactly as main.
 (`~/.stackfork/targets/<stack>.json`) in `STACKFORK_TARGETS`. The stack starts each dependency on its chosen
 target, or on its default when the file has none or names no target of it, and saves a dashboard switch there.
 
-`Contract` goes up on an incompatible change. An older file (no `Contract`, or a lower one) fails with a hint to
+`Contract` goes up on an incompatible change. Stackfork.Hosting reads Contracts 3 and 4; the CLI writes 3 for a
+workspace and 4 for a cloud session. An older file (no `Contract`, or a lower one) fails with a hint to
 run `sfk up <id>`; a newer one fails with a hint to update `Stackfork.Hosting`.
+
+Contract 4 adds `Workspace:Ports`: `window` (a workspace, as above) or `usual` (a named stack on main's ports and
+repos: nothing moves, `workspaceArgs`, `workspaceEnv` and `STACKFORK_PORT_START` stay out, and only the
+`{workspace}` tokens and the dashboard title change), and `Workspace:Mode`: `cloud` (see Cloud mode). The stack
+reads the file next to its AppHost, or the one `STACKFORK_WORKSPACE` names.
 
 In workspace mode the stack:
 
@@ -264,6 +270,43 @@ In workspace mode the stack:
   workspace `a-b`;
 - titles its dashboard `<name> · <Workspace:Name>` (main: `<name> · main`), so browser tabs tell
   stacks apart.
+
+## Cloud mode
+
+For a cloud agent session (Claude Code on the web and the like), where each task already runs in a container of
+its own. The mode is `STACKFORK_MODE` (`cloud` or `local`), else `"mode"` in config.json, else `cloud` when
+`CLAUDE_CODE_REMOTE=true`. `sfk --version` and `sfk cloud` show it and where it comes from. Cloud mode only takes
+features away; it never loosens what is the human's to run.
+
+- **Stack:** no registration. `--stack` or `STACKFORK_STACK` (a name or a folder), else a registered stack, else the
+  `stack.jsonc` in the current folder or one above it, else the one found up to two levels below it (a
+  multi-repo session starts in the folder above its clones). Several found: error `no-stack`. Nothing is written.
+- **Repos:** the main checkouts at `<root>/<folder>`. `up` fails with `missing-repos` for a clone the session lacks;
+  `repos[].remote` (`owner/name`) finds a clone named after the repo instead, and `up` links it under the folder.
+- **up / down:** main's, with no id (any other id: error `cloud`). `up` writes a Contract 4 file to
+  `~/.stackfork/cloud/<stack>/appsettings.Workspace.json` (`Name` `cloud-<first 8 hex of sha256 of the session id>`,
+  `Ports` `usual`, `Mode` `cloud`, `ReposRoot` the stack's root) and passes it in `STACKFORK_WORKSPACE`, so the clone
+  stays clean, plus `ASPIRE_ALLOW_UNSECURED_TRANSPORT=true`; a generated AppHost gets its http profile first. With a
+  container service it starts `dockerd` when Docker doesn't answer. The AppHost lists the hooks whose `up` ran in
+  `hooks.done` next to that file; `down` runs their `rm` (with `STACKFORK_ID` the session name) and forgets them,
+  unless `--keep`.
+- **Secrets:** environment variables in .NET's form, over secrets.jsonc and personal.jsonc (both optional):
+  `ConnectionStrings__<name>`, `Secrets__<name>`, `Personal__<key>`, `Services__<svc>__uses__<dep>__default`. The CLI
+  (`ext`, `doctor`, `check`, `targets`, `{cfg:}`) reads the same tree. `sfk cloud env` prints the stack's variables
+  (names; `--reveal`, human-only: values); `--write` writes them into secrets.jsonc (an agent whose secrets exist
+  only during setup).
+- **stack.jsonc `cloud`:** `targets` (`{"<dep>": "<target>"}` or `{"<service>.<dep>": "<target>"}`: defaults over
+  secrets.jsonc and personal.jsonc, under a `Services__` variable), `skip` (services that don't start: the AppHost
+  makes them explicit-start), `tools` (for `sfk cloud script`: an apt package, or a command when it has a space).
+- **sfk cloud script:** the environment's setup script: the .NET SDK (allow `builds.dotnet.microsoft.com`), the
+  Aspire CLI, stackfork, the stack's tools, `docker pull` of its images, a dev certificate for https services.
+- **Refused** (error `cloud`): `new`, `rm`, `gc`, `open`, `sessions`, `heal`, `ui`, `ls --follow`,
+  `doctor --follow`, `config secret`, `modules enable ports|sessions`. Modules `ports` and `sessions` are off.
+- **doctor:** a `mode` and a `repos` row instead of the port rows and the hooks check; no VPN check and no
+  secrets.jsonc requirement; a host it can't reach gets a hint about the session's network.
+- **Hooks:** `require-branch` and `block-main-checkout` do nothing when Claude Code's own environment has
+  `CLAUDE_CODE_REMOTE=true` (not `STACKFORK_MODE` or config.json, which an agent could change); `session-start`
+  prints the stack, the session name, missing clones, whether it runs, and `sfk up`.
 
 ## CLI
 

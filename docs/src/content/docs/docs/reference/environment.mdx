@@ -12,6 +12,9 @@ description: The STACKFORK_* variables sfk reads, and the ones it sets for hooks
 | `STACKFORK_STACK` | the stack `new`, `doctor`, `ext`, `check`, `gc` and main use when `--stack` is not given |
 | `CLAUDE_CONFIG_DIR` | where `sfk stacks add` links skills (`$CLAUDE_CONFIG_DIR/skills`), instead of `~/.claude/skills` |
 | `ASPIRE_CONTAINER_RUNTIME` | Aspire's own: `podman` picks Podman over Docker |
+| `STACKFORK_MODE` | `cloud` or `local`: the [cloud session](/stackfork/docs/cloud/) mode, over `"mode"` in config.json and `CLAUDE_CODE_REMOTE` |
+| `CLAUDE_CODE_REMOTE` | `true` in Claude Code on the web: cloud mode, unless `STACKFORK_MODE` or config.json says otherwise |
+| `ConnectionStrings__<name>`, `Secrets__<name>`, `Personal__<key>`, `Services__<svc>__uses__<dep>__default` | in a cloud session, the values of secrets.jsonc and personal.jsonc, over those files |
 
 A workspace session's settings also carry `STACKFORK_HOME` when the shell that ran `sfk new` had it, so a session started outside that shell (Claude Desktop) still finds the registry.
 
@@ -52,6 +55,7 @@ The same, with these differences:
 | `STACKFORK_TARGETS` | main's file of chosen targets (`~/.stackfork/targets/<stack>.json`); a workspace's is named in its `appsettings.Workspace.json` instead |
 | `STACKFORK_CHECK` | check mode: `AddStack()` validates the files, writes the result to this file (`-` for stdout) and exits |
 | `STACKFORK_EXPLAIN` | with check mode: the service whose variables to explain |
+| `STACKFORK_WORKSPACE` | passed by `sfk up` in a cloud session: the `appsettings.Workspace.json` to read instead of the one next to the AppHost |
 
 `sfk check` sets the last two. See [Use your own AppHost](/stackfork/docs/guides/apphost/#check-mode).
 

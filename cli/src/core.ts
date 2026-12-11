@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { int, isObj, opt, parseJsonc, readText, text, warn, writeJson, type Json, type JsonObject } from './output.js';
 import { envVar, isCode, isDir, isFile, isUnder, samePath, sleep } from './proc.js';
+import { cloudStacks, isCloud } from './cloud.js';
 
 export class Fail extends Error {
   constructor(message: string, readonly code = 'failed') {
@@ -13,7 +14,8 @@ export class Fail extends Error {
 
 export type Result = { data: Json; exit?: number };
 
-export type Repo = { folder: string; base: string; copy: string[]; setup: string[] };
+// remote: owner/name of the repo, so a cloud session finds a clone whose folder has another name.
+export type Repo = { folder: string; base: string; copy: string[]; setup: string[]; remote?: string };
 
 // name: the key in config.json; title: stack.jsonc's "name", for display only.
 export type StackConfig = {
@@ -40,6 +42,8 @@ export type StackConfig = {
   upHooks: { when: string; up: string }[];
   workspaces: string;
   mainAppHost: string;
+  // stack.jsonc's "cloud": default targets (<dep> or <service>.<dep>), services that don't start, tools to install.
+  cloud: { targets: Record<string, string>; skip: string[]; tools: string[] };
 };
 
 export type Ports = { start: number; windowSize: number; maxWindows: number };
@@ -201,14 +205,16 @@ export function stacks(): Map<string, string> {
     const name = path.basename(dir).toLowerCase();
     if (!all.has(name) && ![...all.values()].some((d) => samePath(d, dir)) && isFile(path.join(dir, 'stack.jsonc'))) all.set(name, dir);
   }
-  return all;
+  return isCloud() ? cloudStacks(all) : all;
 }
 
 export function defaultStack(): string {
   const all = stacks();
   const d = opt(machine().default);
   if (d !== undefined && all.has(d)) return d;
-  return all.keys().next().value ?? fail(`no stack registered (stackfork stacks add <stack folder>)`, 'no-stack');
+  return all.keys().next().value ?? fail(isCloud()
+    ? `no stack.jsonc in ${process.cwd()}, a folder above it or two levels below it; set STACKFORK_STACK to the stack's folder`
+    : `no stack registered (stackfork stacks add <stack folder>)`, 'no-stack');
 }
 
 export function ports(): Ports {
@@ -291,7 +297,7 @@ export function loadedStacks(): StackConfig[] {
   });
 }
 
-const cliKeys = ['name', 'root', 'appHost', 'repos', 'workspace', 'vpn', 'tools', 'snapshot', 'rm', 'doctor', 'skills'];
+const cliKeys = ['name', 'root', 'appHost', 'repos', 'workspace', 'vpn', 'tools', 'snapshot', 'rm', 'doctor', 'skills', 'cloud'];
 // Stackfork.Hosting's sections: accepted here, read by the library (the CLI reads only each hook's "rm").
 const libraryKeys = ['hooks'];
 
@@ -327,10 +333,12 @@ export function loadStack(name: string, dir: string): StackConfig {
   const appHostGenerated = j.appHost === undefined;
   const appHostRel = appHostGenerated ? 'AppHost' : str(j.appHost, 'appHost');
   const root = path.resolve(dir, expand(str(j.root, 'root', '..')));
-  const repos = items(j.repos, 'repos', ['folder', 'base', 'copy', 'setup']).map((r, i): Repo => {
+  const repos = items(j.repos, 'repos', ['folder', 'base', 'copy', 'setup', 'remote']).map((r, i): Repo => {
     const folder = str(r.folder, `repos[${i}].folder`);
     if (folder === '' || folder !== path.basename(folder)) fail(`${file}: "repos[${i}].folder" must be a folder name under root`, 'bad-stack');
-    return { folder, base: str(r.base, `repos[${i}].base`), copy: list(r.copy, `repos[${i}].copy`), setup: list(r.setup, `repos[${i}].setup`) };
+    const remote = r.remote === undefined ? undefined : str(r.remote, `repos[${i}].remote`);
+    if (remote !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(remote)) fail(`${file}: "repos[${i}].remote" must be owner/name`, 'bad-stack');
+    return { folder, base: str(r.base, `repos[${i}].base`), copy: list(r.copy, `repos[${i}].copy`), setup: list(r.setup, `repos[${i}].setup`), ...(remote === undefined ? {} : { remote }) };
   });
   const ws = section('workspace', ['idPattern', 'idMax']);
   const idSource = str(ws.idPattern, 'workspace.idPattern', '^[a-z0-9][a-z0-9-]*$');
@@ -342,6 +350,9 @@ export function loadStack(name: string, dir: string): StackConfig {
   }
   const idMax = ws.idMax === undefined ? 24 : int(ws.idMax) ?? fail(`${file}: "workspace.idMax" must be a whole number`, 'bad-stack');
   const rm = section('rm', ['disposable', 'archive']);
+  const cloud = section('cloud', ['targets', 'skip', 'tools']);
+  const cloudTargets = cloud.targets === undefined ? {} : isObj(cloud.targets) && Object.values(cloud.targets).every((v) => typeof v === 'string')
+    ? (cloud.targets as Record<string, string>) : fail(`${file}: "cloud.targets" must be an object of strings ("<dependency>" or "<service>.<dependency>": target)`, 'bad-stack');
   return {
     name,
     title: str(j.name, 'name'),
@@ -367,6 +378,7 @@ export function loadStack(name: string, dir: string): StackConfig {
     upHooks: items(j.hooks, 'hooks', ['when', 'up', 'rm']).flatMap((h) => (typeof h.when === 'string' && typeof h.up === 'string' ? [{ when: h.when, up: h.up }] : [])),
     workspaces: path.join(root, '.workspaces'),
     mainAppHost: appHostGenerated ? path.join(appHostsDir, name, 'AppHost') : path.join(dir, appHostRel),
+    cloud: { targets: cloudTargets, skip: list(cloud.skip, 'cloud.skip'), tools: list(cloud.tools, 'cloud.tools') },
   };
 }
 

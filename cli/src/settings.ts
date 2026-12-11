@@ -23,10 +23,12 @@ const keys: Key[] = [
   { key: /^ports\.maxWindows$/, parse: count, def: 70 },
   { key: /^open\.[A-Za-z0-9_-]+$/, parse: (v) => v },
   { key: /^agent$/, parse: (v) => v },
+  // cloud or local, over CLAUDE_CODE_REMOTE; STACKFORK_MODE wins over it.
+  { key: /^mode$/, parse: oneOf('cloud', 'local') },
 ];
 
 function keyOf(name: string): Key {
-  return keys.find((k) => k.key.test(name)) ?? fail(`unknown setting '${name}' (ui.theme, ui.port, default, ports.*, open.<name>, agent)`, 'usage');
+  return keys.find((k) => k.key.test(name)) ?? fail(`unknown setting '${name}' (ui.theme, ui.port, default, ports.*, open.<name>, agent, mode)`, 'usage');
 }
 
 function get(j: JsonObject, name: string): Json | undefined {
@@ -50,6 +52,7 @@ export function settings(): JsonObject {
   }
   put('default', get(j, 'default') ?? null);
   put('agent', get(j, 'agent') ?? null);
+  put('mode', get(j, 'mode') ?? null);
   put('open', isObj(j.open) ? j.open : {});
   return all;
 }

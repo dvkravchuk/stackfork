@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { ensureMainAppHost } from './apphost.js';
+import { ensureMainAppHost, writeCloudWorkspace } from './apphost.js';
+import { isCloud, mode } from './cloud.js';
 import { cliJs, nodeExe, defaultStack, entryStack, hub, loadedStacks, loadStack, P, Fail, fail, pickStack, portClaims, ports, readRegistry, repoPathKeys, runDir, services, stackDef, usesContainers, stackNamed, stackOfWs, stacks, useStack, win, wss, type Opts, type Result, type StackConfig } from './core.js';
 import { emit, isObj, objs, opt, out, parseJsonc, readText, say, strArr, strings, text, writeJson, type Json, type JsonObject } from './output.js';
 import type { Module } from './modules.js';
@@ -259,7 +260,7 @@ export function toolChecks(...all: StackConfig[]): Promise<[ok: boolean, detail:
   });
 }
 
-function toolNeeds(...all: StackConfig[]): Map<string, Need[]> {
+export function toolNeeds(...all: StackConfig[]): Map<string, Need[]> {
   const needs = new Map<string, Need[]>();
   const add = (tool: string, need: Need): void => void needs.set(tool, [...(needs.get(tool) ?? []), need]);
   for (const s of all) {
@@ -287,15 +288,16 @@ function toolNeeds(...all: StackConfig[]): Map<string, Need[]> {
 async function stackChecks(stackLine: Line | undefined, netLine: Line | undefined, ext?: string): Promise<void> {
   const net = netLine !== undefined;
   const check = stackLine !== undefined ? stackCheck(P().name, undefined) : undefined;
+  const cloud = isCloud();
   const vpnName = ext === undefined ? P().vpn : undefined;
-  const vpn = net && vpnName !== undefined ? vpnUp(vpnName) : undefined;
+  const vpn = net && vpnName !== undefined && !cloud ? vpnUp(vpnName) : undefined;
 
   let externals: Ext[] = [];
   let hosts: [string, number][] = [];
   let settingsProblem: string | undefined;
   const file = P().secretsFile;
   try {
-    if (net && !isFile(file)) settingsProblem = `${file} not found`;
+    if (net && !isFile(file) && !cloud) settingsProblem = `${file} not found`;
     else if (net) {
       externals = ext === undefined ? extList() : [findExt(extList(), ext)];
       const covered = new Set(externals.map((x) => `${x.host.toLowerCase()}\n${x.port}`));
@@ -317,7 +319,8 @@ async function stackChecks(stackLine: Line | undefined, netLine: Line | undefine
   if (netLine === undefined) return;
   const line = netLine;
   const up = await vpn;
-  if (vpn !== undefined && up === undefined) line('skip', `VPN ${vpnName} (no VPN check on this OS)`, 'vpn');
+  if (cloud && vpnName !== undefined) line('skip', `VPN ${vpnName} (a cloud session has none; what is behind it is out of reach)`, 'vpn');
+  else if (vpn !== undefined && up === undefined) line('skip', `VPN ${vpnName} (no VPN check on this OS)`, 'vpn');
   else if (vpn !== undefined) line(up ? 'ok' : 'FAIL', `VPN ${vpnName} ${up ? 'connected' : 'not connected'}`, 'vpn');
 
   if (settingsProblem !== undefined) line('FAIL', settingsProblem, 'local-settings');
@@ -335,13 +338,28 @@ async function stackChecks(stackLine: Line | undefined, netLine: Line | undefine
     hostFailed ||= !ok;
   }
   if (hostFailed && up === false) say(vpnHint);
+  if (hostFailed && cloud) say(cloudNetHint);
 }
 
+// A cloud session reaches only the hosts its environment's network allows, over an HTTP(S) proxy: raw TCP is refused.
+const cloudNetHint = "hint: a cloud session's network reaches only allowed hosts, over HTTPS; add the host to the environment's allowed domains, "
+  + 'run that dependency locally (cloud.targets in stack.jsonc, or stackfork targets), or use a self-hosted environment';
+
 async function setupChecks(line: Line, check: Promise<CheckResult>, on: Module[]): Promise<void> {
-  const main = mainPorts();
-  if (main === undefined) line('skip', 'main ports (no ASPIRE_PROXYLESS_ENDPOINT_PORT_RANGE in the AppHost settings)', 'main-ports');
-  else line(main[0] ? 'ok' : 'FAIL', main[1], 'main-ports');
-  for (const [status, what] of await portPoolChecks()) line(status, what, 'port-pool');
+  // A cloud session runs main alone on its usual ports, with no workspace hooks: its rows are its mode and its clones.
+  const cloud = isCloud();
+  if (cloud) {
+    const { cloudName } = await import('./cloud.js');
+    line('ok', `mode cloud (from ${mode().source}): main on the usual ports, named ${cloudName()}`, 'mode');
+    const { missingRepos } = await import('./workspaces.js');
+    const missing = missingRepos();
+    line(missing.length === 0 ? 'ok' : 'FAIL', missing.length === 0 ? `every repo cloned under ${P().root}` : `not cloned in this session: ${missing.join(', ')}`, 'repos');
+  } else {
+    const main = mainPorts();
+    if (main === undefined) line('skip', 'main ports (no ASPIRE_PROXYLESS_ENDPOINT_PORT_RANGE in the AppHost settings)', 'main-ports');
+    else line(main[0] ? 'ok' : 'FAIL', main[1], 'main-ports');
+    for (const [status, what] of await portPoolChecks()) line(status, what, 'port-pool');
+  }
 
   ensureMainAppHost(P());
   const ref = hostingRef(P().mainAppHost);
@@ -357,7 +375,7 @@ async function setupChecks(line: Line, check: Promise<CheckResult>, on: Module[]
   // Each warning reaches --json only: the terminal keeps the count and points at sfk check.
   for (const w of c.warnings) line('warn', `check: ${w}`, 'check', w, true);
 
-  hooksCheck(line);
+  if (!cloud) hooksCheck(line);
   for (const m of on) {
     for (const c of await m.checks(P())) line(c.status === 'ok' ? 'ok' : c.status === 'warn' ? 'warn' : 'FAIL', `${m.title}: ${c.detail}`, `${m.name}:${c.name}`, c.detail);
   }
@@ -534,7 +552,7 @@ async function libraryCheck(name: string, appHost: string, nuget: string | undef
   const result = path.join(dir, `result-${process.pid}.json`);
   fs.rmSync(result, { force: true });
   try {
-    const r = await tryRun('dotnet', ['run', '--file', app, '--', appHost], { env: { STACKFORK_CHECK: result, STACKFORK_EXPLAIN: explain ?? null, STACKFORK_TARGETS: targets ?? null }, timeoutMs: 300_000 });
+    const r = await tryRun('dotnet', ['run', '--file', app, '--', appHost], { env: { STACKFORK_CHECK: result, STACKFORK_EXPLAIN: explain ?? null, STACKFORK_TARGETS: targets ?? null, STACKFORK_WORKSPACE: isCloud() ? writeCloudWorkspace(P()) : null }, timeoutMs: 300_000 });
     if (!isFile(result)) {
       const lines = `${r.out}\n${r.err}`.split('\n').map((l) => l.trim()).filter((l) => l !== '');
       const why = lines.find((l) => /\berror\b/i.test(l)) ?? lines.at(-1) ?? `exit ${r.code}`;
@@ -647,16 +665,19 @@ export function localSettings(): JsonObject {
   const file = P().secretsFile;
   const cached = settings.get(file);
   if (cached) return cached;
-  if (!isFile(file)) throw new Fail(`${file} not found`, 'bad-stack');
+  // A cloud session has no secrets.jsonc as a rule: its environment's variables give the same tree.
+  const cloud = isCloud();
+  if (!cloud && !isFile(file)) throw new Fail(`${file} not found`, 'bad-stack');
   const read = (f: string): JsonObject => {
     const j = parseJsonc(readText(f), f);
     return isObj(j) ? j : {};
   };
-  const all = read(file);
+  const all = isFile(file) ? read(file) : {};
   for (const [key, value] of Object.entries(isFile(P().personalFile) ? read(P().personalFile) : {})) {
     const have = child(all, key);
     all[key] = isObj(have) && isObj(value) ? { ...have, ...value } : value;
   }
+  if (cloud) overlayEnv(all);
   settings.set(file, all);
   return all;
 }
@@ -665,6 +686,24 @@ function connectionStrings(): [string, string][] {
   const cs = child(localSettings(), 'ConnectionStrings');
   return Object.entries(isObj(cs) ? cs : {}).map(([k, v]): [string, string] => [k, opt(v) ?? '']).filter(([, v]) => v !== '');
 }
+
+// ConnectionStrings__Db=..., Secrets__X=..., Personal__X, Services__api__uses__quotes__default: as .NET reads them, over the files.
+function overlayEnv(all: JsonObject): void {
+  for (const [name, value] of Object.entries(process.env)) {
+    const keys = name.split('__');
+    if (value === undefined || keys.length < 2 || !localSections.some((x) => x.toUpperCase() === keys[0]!.toUpperCase())) continue;
+    let at = all;
+    for (const key of keys.slice(0, -1)) {
+      const have = child(at, key);
+      const name2 = Object.keys(at).find((k) => k.toUpperCase() === key.toUpperCase()) ?? key;
+      at = isObj(have) ? have : (at[name2] = {});
+    }
+    const last = keys.at(-1)!;
+    at[Object.keys(at).find((k) => k.toUpperCase() === last.toUpperCase()) ?? last] = value;
+  }
+}
+
+export const localSections = ['ConnectionStrings', 'Secrets', 'Personal', 'Services'];
 
 export function child(o: JsonObject, key: string): Json | undefined {
   const k = key.toUpperCase();

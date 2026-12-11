@@ -39,6 +39,9 @@ Paths in the files are relative: repo paths start with a repo's `folder`, other 
 | `doctor.required` | list of names | `[]` | local external systems that FAIL, not `off`, when down |
 | `hooks` | list | `[]` | the hooks, below |
 | `skills` | list of paths | `[]` | skill folders `sfk stacks add` links into `~/.claude/skills` |
+| `cloud.targets` | `{dep: target}` | `{}` | default targets in a [cloud session](/stackfork/docs/cloud/); a key is `<dependency>` or `<service>.<dependency>` |
+| `cloud.skip` | list of services | `[]` | services that don't start in a cloud session |
+| `cloud.tools` | list | `[]` | more for `sfk cloud script`: an apt package, or a command when it has a space |
 
 An old `switches` section is an error: shared systems go to `externals.jsonc`, a service's own switch to its `uses.envByTarget`.
 
@@ -50,6 +53,7 @@ An old `switches` section is an error: shared systems go to `externals.jsonc`, a
 | `base` | string | required | the branch workspaces start from (`origin/<base>`) |
 | `copy` | list of paths | `[]` | files and folders copied from the main checkout into a new worktree; one main lacks is skipped with a warning |
 | `setup` | list of commands | `[]` | run in the new worktree after `copy` |
+| `remote` | `owner/name` | none | in a cloud session, finds a clone named after the repo when it isn't at `folder` |
 
 ### `hooks[]`
 
@@ -57,7 +61,7 @@ An old `switches` section is an error: shared systems go to `externals.jsonc`, a
 | --- | --- | --- |
 | `when` | `<dependency>=<target>` | the target that triggers it; unique in the stack |
 | `up` | command | runs in the AppHost before the first resource on that target starts |
-| `rm` | command | runs on `sfk rm` and `sfk gc` for a workspace that used it |
+| `rm` | command | runs on `sfk rm` and `sfk gc` for a workspace that used it, and on `sfk down` in a cloud session |
 
 See [Hooks and setup commands](/stackfork/docs/guides/hooks/).
 
