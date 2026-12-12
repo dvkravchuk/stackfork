@@ -86,7 +86,7 @@ public class SampleStackTests
         {
             await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Sample_Stack_AppHost>(
                 ["--Workspace:Contract=4", "--Workspace:Name=cloud-ab12cd34", $"--Workspace:ReposRoot={Path.Combine(SamplesDir, "repos")}",
-                 "--Workspace:Ports=usual", "--Workspace:Mode=cloud", "--cloud:targets:redis=container", "--cloud:targets:api.quotes=dev", "--cloud:skip:0=web"]);
+                 "--Workspace:Ports=usual", "--Workspace:Mode=cloud", "--cloud:targets:redis=container", "--cloud:targets:api.quotes=dev", "--cloud:skip:0=redis-local"]);
 
             Assert.Equal("Sample.Stack · cloud-ab12cd34", builder.Configuration["AppHost:DashboardApplicationName"]);
             Assert.Equal(5100, Endpoint(builder, "web", "http").Port);
@@ -100,7 +100,7 @@ public class SampleStackTests
             Assert.Equal("https://example.com/", api["Quotes__Url"]);
             Assert.Equal("Debug", api["Logging__LogLevel__Default"]);
             Assert.Equal("env-key", builder.Configuration["Secrets:quotes-dev"]);
-            Assert.Contains(Resource(builder, "web").Annotations, a => a.GetType().Name == "ExplicitStartupAnnotation");
+            Assert.Contains(Resource(builder, "redis-local").Annotations, a => a.GetType().Name == "ExplicitStartupAnnotation");
         }
         finally
         {
@@ -115,11 +115,11 @@ public class SampleStackTests
     {
         await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Sample_Stack_AppHost>(
             ["--Secrets:quotes-dev=demo-key", "--Workspace:Contract=4", "--Workspace:Name=usual", $"--Workspace:ReposRoot={Path.Combine(SamplesDir, "repos")}",
-             "--Workspace:Ports=usual", "--cloud:skip:0=web"]);
+             "--Workspace:Ports=usual", "--cloud:skip:0=redis-local"]);
 
         Assert.Equal(5100, Endpoint(builder, "web", "http").Port);
         Assert.Equal("usual", (await Env(builder, "quotes"))["QUOTES_NAMESPACE"]);
-        Assert.DoesNotContain(Resource(builder, "web").Annotations, a => a.GetType().Name == "ExplicitStartupAnnotation");
+        Assert.DoesNotContain(Resource(builder, "redis-local").Annotations, a => a.GetType().Name == "ExplicitStartupAnnotation");
     }
 
     [Fact]
