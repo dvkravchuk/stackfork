@@ -14,6 +14,7 @@ H=$T/home R=$T/home/src O=$T/origins CTL=$T/ctl LOG=$T/log STUBS=$T/stubs TMP=$T
 BIN=$T/bin/stackfork
 # Built into a copy of the package, never into cli/dist: live workspace hooks run that one.
 PKGDIR=$T/build/cli
+V=$(jq -r .version $REPO/cli/package.json)
 CLI=$PKGDIR/dist/cli.js NODE=$(node -p process.execPath 2>/dev/null)
 TPATH=$STUBS:${$(command -v dotnet):A:h}:/usr/bin:/bin:/usr/sbin:/sbin
 mac() { [[ $OSTYPE == darwin* ]] }
@@ -1811,7 +1812,7 @@ fi
 exec ${$(command -v dotnet):A} "\$@"
 STUB
 chmod +x $DSTUB/dotnet
-print '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><Version>0.1.0</Version></PropertyGroup></Project>' > $HOSTING
+print "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><Version>$V</Version></PropertyGroup></Project>" > $HOSTING
 cp $CSPROJ $TMP/apphost.csproj
 print -r -- '{"errors":[],"warnings":["externals.jsonc: quotes.dev.apiKey: {secret:quotes-dev}: missing Secrets:quotes-dev in secrets.jsonc."]}' > $CTL/check.json
 : > $LOG/dotnet.log
@@ -1852,7 +1853,7 @@ t "check: a project or yarn path must start with a repos[].folder; a command is 
 dc doctor
 rm $S/services.jsonc
 t "doctor runs the check: its errors are FAIL lines" 'has "^FAIL  check: $S/services.jsonc: services.ui.yarn starts with \"nope\""'
-t "doctor: Stackfork.Hosting's major.minor matches the CLI's" 'has "^ok    Stackfork.Hosting 0.1.0 \(stackfork 0.1.0\)$"'
+t "doctor: Stackfork.Hosting's major.minor matches the CLI's" 'has "^ok    Stackfork.Hosting $V \(stackfork $V\)$"'
 print -r -- '{ "services": { "a": { "npm": "nope/a" }, "b": { "python": "nope/b.py" }, "c": { "dockerfile": "nope/Dockerfile" }, "d": { "command": "cargo", "cwd": "nope" }, "e": { "image": "redis:7" }, "f": { "npm": "api" } } }' > $S/services.jsonc
 dc check
 rm $S/services.jsonc
@@ -1883,7 +1884,7 @@ t "a check app that doesn't build is an error naming the build error" \
   '[[ $RC == 1 ]] && has "^error +the stack.s check did not run \(dotnet run --file .*\): check.cs\(1,1\): error CS0246"'
 print -r -- '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Stackfork.Hosting" Version="1.2.0" /></ItemGroup></Project>' > $CSPROJ
 dc doctor
-t "doctor warns when Stackfork.Hosting's major.minor differs from the CLI's" 'has "^warn  Stackfork.Hosting 1.2.0, stackfork 0.1.0: a different major.minor can read stack.jsonc differently"'
+t "doctor warns when Stackfork.Hosting's major.minor differs from the CLI's" 'has "^warn  Stackfork.Hosting 1.2.0, stackfork $V: a different major.minor can read stack.jsonc differently"'
 dc check
 t "a PackageReference makes the check app use that package" '[[ $RC == 0 ]] && grep -qx "#:package Stackfork.Hosting@1.2.0" $H/.stackfork/check/sample/check.cs'
 print -r -- '<configuration />' > $S/nuget.config
@@ -2751,7 +2752,7 @@ rm -rf $O2
 print "== modules, settings, heal"
 CF=$H/.stackfork/config.json
 dh --version --json
-t "--version --json: version, contract, schema and mode" '[[ $(data) == "{\"version\":\"0.1.0\",\"contract\":3,\"schema\":1,\"mode\":\"local\",\"modeSource\":\"default\"}" ]]'
+t "--version --json: version, contract, schema and mode" '[[ $(data) == "{\"version\":\"$V\",\"contract\":3,\"schema\":1,\"mode\":\"local\",\"modeSource\":\"default\"}" ]]'
 dh modules --json
 t "modules --json: five modules, stack required, playwright off and Claude sessions on by default" \
   '[[ $(jq -c "[.[] | [.name, .required, .on, .source, .state]]" <<< $(data)) == "[[\"stack\",true,true,\"default\",\"ready\"],[\"ports\",false,true,\"default\",\"ready\"],[\"targets\",false,true,\"default\",\"ready\"],[\"playwright\",false,false,\"default\",\"off\"],[\"sessions\",false,true,\"default\",\"ready\"]]" ]]'
