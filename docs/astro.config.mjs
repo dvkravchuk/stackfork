@@ -17,8 +17,10 @@ export default defineConfig({
 			customCss: ['./src/styles/theme.css'],
 			head: [
 				{ tag: 'meta', attrs: { name: 'color-scheme', content: 'light dark' } },
-				{ tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/stackfork/favicon-32.png' } },
-				{ tag: 'link', attrs: { rel: 'apple-touch-icon', sizes: '180x180', href: '/stackfork/apple-touch-icon.png' } },
+				// ?v= changes the icon URLs so browsers that cached the site before it had PNG icons (Safari) fetch them again.
+				{ tag: 'link', attrs: { rel: 'icon', href: '/stackfork/favicon.ico?v=2', sizes: '16x16 32x32 48x48' } },
+				{ tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/stackfork/favicon-32.png?v=2' } },
+				{ tag: 'link', attrs: { rel: 'apple-touch-icon', sizes: '180x180', href: '/stackfork/apple-touch-icon.png?v=2' } },
 				{ tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' } },
 				{ tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' } },
 				{
