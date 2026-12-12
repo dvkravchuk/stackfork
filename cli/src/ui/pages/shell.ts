@@ -123,7 +123,6 @@ function focusBack(m, root) {
   }
   if (t) t.focus({ preventScroll: true });
 }
-function cli(text) { return el('code', { className: 'sfa-cli', textContent: text }); }
 function code(text) { return el('code', { textContent: text }); }
 // Links only to http(s): text from sfk never becomes a javascript: URL.
 function safeUrl(u) { return typeof u === 'string' && /^https?:/i.test(u) ? u : null; }
@@ -175,7 +174,7 @@ async function answer(argv) {
   const end = r.lines.filter((l) => l.type === 'result' || l.type === 'error').pop();
   if (!end) {
     const said = r.lines.map((l) => l.line || l.message).filter(Boolean).pop();
-    throw Object.assign(new Error(said || 'sfk ' + argv[0] + ' gave no result (exit ' + r.exit + ')'), { code: 'no-result' });
+    throw Object.assign(new Error(said || 'Got no answer (exit ' + r.exit + ').'), { code: 'no-result' });
   }
   if (end.type === 'error') throw Object.assign(new Error(end.message), { code: end.code });
   return { data: end.data, exit: r.exit, lines: r.lines };
@@ -193,7 +192,7 @@ async function action(argv, o) {
     if (bad.length) throw new Error('Could not open ' + bad.map((x) => x.target + (x.detail ? ' (' + x.detail + ')' : '')).join(', ') + '.');
     if (a.exit) {
       const w = a.lines.filter((l) => l.type === 'warning').pop();
-      throw new Error((d && typeof d.error === 'string' && d.error) || (w && w.message) || 'sfk ' + argv[0] + ' failed (exit ' + a.exit + ').');
+      throw new Error((d && typeof d.error === 'string' && d.error) || (w && w.message) || 'It failed (exit ' + a.exit + ').');
     }
     tell(out, o.ok !== undefined ? o.ok : opened.length ? 'Opened ' + opened.map((x) => x.target).join(', ') + '.' : 'Done.');
     return d;
@@ -226,7 +225,7 @@ async function follow(n, onLines) {
 }
 async function job(argv, onLines, n) {
   const f = await follow(n !== undefined ? n : (await sfk(argv)).job, onLines || (() => {}));
-  if (!f.end) throw Object.assign(new Error('sfk ' + argv.join(' ') + ' stopped before it finished'), { code: 'stopped' });
+  if (!f.end) throw Object.assign(new Error('It stopped before it finished.'), { code: 'stopped' });
   if (f.end.type === 'error') throw Object.assign(new Error(f.end.message), { code: f.end.code });
   return f.end.data;
 }
@@ -242,13 +241,11 @@ function every(fn) {
   setInterval(tick, 5000);
   document.addEventListener('visibilitychange', tick);
 }
-function confirmDialog(title, sub, text, cmd, okLabel, danger) {
+function confirmDialog(title, sub, text, okLabel, danger) {
   const d = $('confirm');
   $('confirm-h').textContent = title;
   $('confirm-sub').textContent = sub;
   $('confirm-text').textContent = text;
-  if (cmd) fill($('confirm-cmd'), 'Same as ', code(cmd));
-  else fill($('confirm-cmd'));
   const ok = $('confirm-ok');
   ok.textContent = okLabel;
   ok.className = 'sfa-btn ' + (danger ? 'sfa-btn--danger' : 'sfa-btn--primary');
@@ -293,7 +290,7 @@ async function header() {
   fill($('stack-menu'), list.map((s) => el('a', { className: 'sfa-menu__item', 'aria-current': s.name === stackName ? 'true' : null, href: location.pathname + '?stack=' + encodeURIComponent(s.name) },
     el('span', { className: 'sfa-menu__check', 'aria-hidden': 'true', textContent: s.name === stackName ? '✓' : '' }),
     el('span', { className: 'sfa-menu__text' }, el('span', { className: 'sfa-menu__label sfa-menu__label--mono', textContent: s.name }), el('span', { className: 'sfa-menu__desc sfa-menu__desc--mono', textContent: tilde(s.path) })))),
-    el('hr', { className: 'sfa-menu__sep', 'aria-hidden': 'true' }), el('p', { className: 'sfa-menu__note', textContent: 'sfk stacks lists them; sfk stacks add <folder> adds one (you run it).' }));
+    el('hr', { className: 'sfa-menu__sep', 'aria-hidden': 'true' }), el('p', { className: 'sfa-menu__note', textContent: 'To add a stack, run sfk stacks add <folder> in your terminal.' }));
   $('nav-systems').hidden = !moduleOn('targets');
   $('nav-sessions').hidden = !moduleOn('sessions');
   const cur = document.querySelector('.sfa-header__tab[aria-current="page"]');
@@ -302,7 +299,7 @@ async function header() {
   $('gear-dot').hidden = !setup;
   $('gear').setAttribute('aria-label', setup ? 'Settings, ' + plural(setup, 'module needs', 'modules need') + ' setup' : 'Settings');
   for (const a of document.querySelectorAll('[data-go]')) a.href = go(a.dataset.go);
-  if (stacks.status === 'rejected' && stacks.reason.code !== 'http-403') note('fail', [el('strong', { textContent: 'sfk stacks failed.' }), el('p', { textContent: stacks.reason.message })]);
+  if (stacks.status === 'rejected' && stacks.reason.code !== 'http-403') note('fail', [el('strong', { textContent: "Couldn't load the stacks." }), el('p', { textContent: stacks.reason.message })]);
   else if (!list.length && TOKEN) note('warn', [el('strong', { textContent: 'No stack is registered.' }), el('p', {}, 'Register one in your terminal with ', code('sfk stacks add <stack folder>'), ', then reload.')]);
   else if (STACK && !list.some((s) => s.name === STACK)) note('fail', [el('strong', { textContent: 'No stack ' + STACK + '.' }), el('p', { textContent: 'Pick a registered stack from the stack menu.' })]);
 }
@@ -363,7 +360,6 @@ ${p.body}
     <div class="sfa-dialog__head"><h2 class="sfa-dialog__title" id="confirm-h"></h2><p class="sfa-dialog__sub" id="confirm-sub"></p></div>
     <div class="sfa-dialog__body"><p id="confirm-text"></p></div>
     <div class="sfa-dialog__foot">
-      <p class="sfa-effects__foot" id="confirm-cmd"></p>
       <div class="sfa-dialog__actions end"><button value="ok" id="confirm-ok"></button><button value="cancel" class="sfa-btn" autofocus>Cancel</button></div>
     </div>
   </form>

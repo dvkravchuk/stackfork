@@ -19,7 +19,8 @@ function btn(label, argv, cls) {
 const running = {}, previews = {};
 const LIFE = { up: 'Starting…', down: 'Stopping…', rm: 'Removing…' };
 const SEE = { up: 'What Up does', down: 'What Down does', rm: 'What Remove does' };
-const KIND = { 'aspire-start': 'aspire', 'aspire-stop': 'aspire', 'rm-hooks': 'hooks', worktree: 'git', 'claude-settings': 'claude', noop: 'sfk', archive: 'files', delete: 'files', mirror: 'files', registry: 'ports' };
+const FAIL = { up: "Couldn't start ", down: "Couldn't stop ", rm: "Couldn't remove " };
+const KIND = { 'aspire-start': 'aspire', 'aspire-stop': 'aspire', 'rm-hooks': 'hooks', worktree: 'git', 'claude-settings': 'claude', noop: 'none', archive: 'files', delete: 'files', mirror: 'files', registry: 'ports' };
 // A page that places lifePreview(id) itself sets lifeInline; on any other page the preview opens in a dialog.
 let lifeInline = false, lifeDlg = null;
 // Up, Down and Remove jobs that still run after a reload or from another tab; only is one workspace's id.
@@ -75,14 +76,14 @@ function showPreview(id, after) {
   if (!lifeDlg.open) lifeDlg.showModal();
 }
 function lifeFocus(key) { const b = document.querySelector('[data-life="' + CSS.escape(key) + '"]'); if (b) b.focus(); }
-function fxRow(kind, cls, text, cmd) {
+function fxRow(kind, cls, text) {
   return el('li', { className: 'sfa-effects__row' }, el('span', { className: 'sfa-effects__kind' + (cls ? ' sfa-effects__kind--' + cls : ''), textContent: kind }),
-    el('span', { className: 'sfa-effects__body' }, el('span', { className: 'sfa-effects__text', textContent: short(text) }), cmd ? el('code', { className: 'sfa-effects__cmd', textContent: short(cmd) }) : null));
+    el('span', { className: 'sfa-effects__body' }, el('span', { className: 'sfa-effects__text', textContent: short(text) })));
 }
 function lifePreview(id) {
   const p = previews[id];
   if (!p) return null;
-  const cmd = 'sfk ' + p.verb + ' ' + id, d = p.d, rm = p.verb === 'rm';
+  const d = p.d, rm = p.verb === 'rm';
   const cancel = el('button', { type: 'button', className: 'sfa-btn', textContent: 'Cancel' });
   cancel.addEventListener('click', () => { delete previews[id]; showPreview(id, p.after); lifeFocus(p.from || id + ' ' + p.verb); });
   const again = el('button', { type: 'button', className: 'sfa-btn', textContent: 'Review again' });
@@ -92,30 +93,29 @@ function lifePreview(id) {
     body = el('div', { className: 'sfa-banner sfa-banner--warn', role: 'alert' }, el('strong', { textContent: 'The plan changed after you reviewed it, so nothing ran.' }), el('p', { textContent: p.changed }));
     foot.push(again);
   } else if (p.err) {
-    body = el('p', { className: 'err', role: 'alert', textContent: 'sfk ' + p.verb + ' ' + id + ' --dry-run: ' + p.err });
+    body = el('p', { className: 'err', role: 'alert', textContent: "Couldn't read the plan: " + p.err });
     foot.push(again);
   } else if (!d) {
     body = el('p', { className: 'small', role: 'status', textContent: 'Reading the plan…' });
   } else {
-    const fx = (d.effects || []).map((e) => fxRow(KIND[e.step] || e.step, e.step === 'noop' ? 'sfk' : '', e.text, typeof e.cmd === 'string' ? e.cmd : null));
+    const fx = (d.effects || []).map((e) => fxRow(KIND[e.step] || e.step, e.step === 'noop' ? 'sfk' : '', e.text));
     const bad = (d.problems || []).map((x) => fxRow('blocked', 'blocked', x.text));
     body = [fx.length || bad.length ? el('ol', { className: 'sfa-effects__list' }, fx, bad) : el('p', { className: 'sfa-effects__nothing', textContent: 'Nothing to do.' }),
       (d.notes || []).map((n) => el('p', { className: 'sfa-effects__foot', textContent: short(n.text) })),
       d.blocked ? el('p', { className: 'sfa-effects__foot warnt', textContent: 'Run stays off until these are fixed.' + (rm ? ' sfk rm --force in a terminal removes it anyway.' : '') }) : null];
-    foot.unshift(el('p', { className: 'sfa-effects__foot', style: 'min-width: 0' }, 'plan ', el('span', { className: 'sfa-effects__plan', textContent: d.plan }), d.blocked ? null : [' · same as ', code(cmd + ' --expect ' + d.plan)]));
-    const run = el('button', { type: 'button', className: 'sfa-btn ' + (rm ? 'sfa-btn--danger' : 'sfa-btn--primary'), textContent: 'Run', 'aria-label': 'Run ' + cmd, disabled: !!d.blocked || !!running[id] });
+    const run = el('button', { type: 'button', className: 'sfa-btn ' + (rm ? 'sfa-btn--danger' : 'sfa-btn--primary'), textContent: 'Run', 'aria-label': SEE[p.verb].replace('What ', 'Run ').replace(' does', ' on ' + id), disabled: !!d.blocked || !!running[id] });
     run.addEventListener('click', () => { delete previews[id]; showPreview(id, p.after); lifecycle(id, [p.verb, id, '--expect', d.plan], LIFE[p.verb], p.after, p.reload); });
     foot.push(d.blocked ? again : run);
   }
   const h = 'pv-h-' + id;
   return el('div', { className: 'sfa-effects', role: 'region', 'aria-labelledby': h, 'data-key': 'pv-' + id,
     style: 'padding: var(--space-10) var(--space-12); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-8)' },
-    el('div', { className: 'sfa-effects__head' }, el('h3', { className: 'sfa-effects__title', id: h, textContent: SEE[p.verb] }), el('span', { className: 'sfa-effects__hint' }, 'from ', code(cmd + ' --dry-run'))),
+    el('div', { className: 'sfa-effects__head' }, el('h3', { className: 'sfa-effects__title', id: h, textContent: SEE[p.verb] })),
     body,
     el('div', { style: 'display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--line-2)' }, foot));
 }
 async function lifecycle(id, argv, label, after, reload, n) {
-  running[id] = { label, verb: argv[0], line: 'sfk ' + argv.join(' ') };
+  running[id] = { label, verb: argv[0], line: '' };
   after();
   let err = null;
   try {
@@ -130,7 +130,7 @@ async function lifecycle(id, argv, label, after, reload, n) {
   if (!err && argv[0] === 'rm' && location.pathname.startsWith('/ws/')) return location.assign(go('/'));
   if (reload) await reload();
   delete running[id];
-  say(err && !changed ? 'sfk ' + argv.join(' ') + ': ' + err.message.replace(' (--force removes it anyway)', ' (sfk rm --force in a terminal removes it anyway)') : '', !!err && !changed);
+  say(err && !changed ? FAIL[argv[0]] + id + ': ' + err.message.replace(' (--force removes it anyway)', ' (sfk rm --force in a terminal removes it anyway)') : '', !!err && !changed);
   if (changed) showPreview(id, after); else after();
 }
 function say(text, bad) { const m = $('msg'); if (!m) return; m.textContent = text || ''; m.classList.toggle('err', !!bad); m.classList.remove('okt'); }
@@ -173,7 +173,7 @@ export const workspaces: Page = {
   body: `
 <div class="sub">
   <h1>Workspaces</h1>
-  <span class="meta" id="count">from <code>sfk ls --json</code></span>
+  <span class="meta" id="count"></span>
   <div class="sfa-seg" role="group" aria-label="Show" id="filter"></div>
   <div class="row" role="group" aria-label="Modules" id="mods"></div>
   <span id="msg" role="status"></span>
@@ -210,7 +210,7 @@ function readDetail(id) {
 }
 function svcLine(r, main) {
   const d = details[r.id];
-  if (!d || d.err) return el('span', { className: d ? 'small err' : 'muted', textContent: d ? 'sfk ls ' + r.id + ': ' + d.err : '…' });
+  if (!d || d.err) return el('span', { className: d ? 'small err' : 'muted', textContent: d ? "Couldn't read its services: " + d.err : '…' });
   const text = d.up + ' of ' + d.of + ' running';
   return el('div', { className: 'row', style: 'gap: var(--space-4) var(--space-8)' },
     main ? el('span', { textContent: text }) : el('a', { href: go('/ws/' + encodeURIComponent(r.id) + '/services'), textContent: text }),
@@ -225,7 +225,7 @@ function shows(f, r) { return f === 'all' || (f === 'need' ? waits(r.id).length 
 function render() {
   if (!rows) return;
   const n = (f) => rows.filter((r) => shows(f, r)).length;
-  fill($('count'), stackName ? plural(Math.max(rows.length - 1, 0), 'workspace') + ' and main in stack ' + stackName + ' · ' + n('running') + ' running · ' : 'No stack registered · ', 'from ', code('sfk ls --json'));
+  fill($('count'), stackName ? plural(Math.max(rows.length - 1, 0), 'workspace') + ' and main in stack ' + stackName + ' · ' + n('running') + ' running' : 'No stack registered');
   fill($('filter'), FILTERS.filter(([f]) => f !== 'need' || moduleOn('sessions')).map(([f, label]) => {
     const b = el('button', { type: 'button', className: 'sfa-seg__item', 'aria-pressed': String(show === f), 'data-key': 'filter-' + f }, label + ' ', el('span', { className: 'sfa-seg__count', textContent: n(f) }));
     b.addEventListener('click', () => { show = f; render(); });
@@ -259,7 +259,7 @@ function repoList(r, main) {
   const branches = Object.entries(r.branches || {});
   return [branches.length ? branches.map(([f, b]) => el('div', { className: 'repo' }, el('span', { textContent: f }), el('span', { className: 'br', textContent: b })))
     : el('span', { className: 'muted', textContent: main ? 'every repo on its base branch' : 'none yet: each repo starts detached at origin/<base>; a branch comes with the first edit' }),
-    g === undefined && gitErr ? el('span', { className: 'small err', textContent: 'sfk ls --git: ' + gitErr }) : null];
+    g === undefined && gitErr ? el('span', { className: 'small err', textContent: "Couldn't read git status: " + gitErr }) : null];
 }
 function card(r) {
   const on = r.state === 'running', main = r.id === 'main';

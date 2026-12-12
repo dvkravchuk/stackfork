@@ -38,7 +38,7 @@ td.act { text-align: right; white-space: nowrap; }
   <span id="msg" class="err" role="status"></span>
   <div class="table-box wrapx"><table class="list"><thead><tr><th>Session</th><th class="wide">Source</th><th>Last activity</th><th class="wide">Folder</th><th><span class="sfa-vh">Open</span></th></tr></thead><tbody id="rows"><tr><td colspan="5" class="muted">Reading…</td></tr></tbody></table></div>
   <p class="small" id="hidden"></p>
-  <p class="small">Each group is <code>sfk sessions &lt;id&gt; --archived</code>, newest first. Open and Resume run <code>sfk open &lt;id&gt; --claude --session &lt;session&gt;</code>.</p>
+  <p class="small">Each group is one workspace, newest first.</p>
 </main>`,
   script: `
 const ONLY = Q.get('ws');

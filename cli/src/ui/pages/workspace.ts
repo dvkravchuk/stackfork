@@ -22,7 +22,6 @@ const css = `
 #ran:empty { display: none; }
 #ran { padding: var(--space-12) var(--space-24) 0; }
 #ran .sfa-banner { flex-wrap: wrap; }
-#ran code { overflow-wrap: anywhere; }
 .pbar { height: 6px; border-radius: var(--radius-pill); background: var(--chip-bg); overflow: hidden; }
 .pbar > div { height: 100%; background: var(--ink-2); }
 #diff { width: min(960px, calc(100% - 2 * var(--space-16))); }
@@ -77,7 +76,7 @@ function renderHead() {
   if (!apps.length) toggleMenu($('apps-btn'), $('apps-menu'), false);
   fill($('apps-menu'), apps.map((a) => el('a', { className: 'sfa-menu__item', href: a.url, target: '_blank', rel: 'noopener', 'data-key': 'app-' + a.service },
     el('span', { className: 'sfa-menu__text' }, el('span', { className: 'sfa-menu__label sfa-menu__label--mono', textContent: a.service }), el('span', { className: 'sfa-menu__desc sfa-menu__desc--mono', textContent: a.url })))),
-    apps.length ? [el('hr', { className: 'sfa-menu__sep', 'aria-hidden': 'true' }), el('p', { className: 'sfa-menu__note' }, 'Same as ', code('sfk open ' + ID + ' --app <service>'))] : null);
+    null);
   if (!row) { fill($('ws-state')); fill($('ws-ports')); fill($('ws-open')); fill($('ws-life')); return; }
   fill($('ws-state'), el('span', { className: 'sfa-state sfa-state--' + (on ? 'running' : 'stopped'), textContent: row.state }));
   $('ws-ports').textContent = row.portStart ? 'ports ' + row.portStart + '-' + row.portEnd : '';
@@ -105,7 +104,7 @@ async function loadWs() {
     if (n !== seq) return;
     detail = d;
     chosen = t;
-    loadSaid(gone ? new Error('No workspace ' + ID + ' (sfk ls lists them).') : null);
+    loadSaid(gone ? new Error('No workspace ' + ID + '.') : null);
   } catch (e) { if (n !== seq) return; loadSaid(e); }
   const key = JSON.stringify([gone, row, detail, chosen, running[ID] || null]);
   if (key === lastKey) return;
@@ -120,14 +119,20 @@ function runBtn(label, argv, cls, aria) {
   b.addEventListener('click', async () => {
     fill($('ran'));
     const d = await action(argv, { button: b, ok: '' });
-    if (d !== undefined) ran(d && Array.isArray(d.opened) && d.opened.length ? 'Opened ' + d.opened.map((x) => x.target).join(', ') + '.' : '', 'sfk ' + argv.join(' '));
+    if (d !== undefined) ran(d && Array.isArray(d.opened) && d.opened.length ? 'Opened ' + d.opened.map((x) => x.target).join(', ') + '.' : 'Done.');
   });
   return b;
 }
-function ran(text, cmd, extra) {
+function ran(text, extra) {
   const x = el('button', { type: 'button', className: 'sfa-btn sfa-btn--small', textContent: 'Dismiss' });
   x.addEventListener('click', () => fill($('ran')));
-  fill($('ran'), el('div', { className: 'sfa-banner sfa-banner--ok sfa-banner--compact' }, el('p', {}, text ? text + ' ' : '', 'Runs ', code(cmd)), x, extra));
+  fill($('ran'), el('div', { className: 'sfa-banner sfa-banner--ok sfa-banner--compact' }, el('p', { textContent: text }), x, extra));
+}
+// The head has an Up button too; this one has its own data-life, so focus comes back to it after its preview.
+function panelUp() {
+  const b = lifeButtons(ID, row.state, redraw, loadWs)[0];
+  b.dataset.life = ID + ' up panel';
+  return b;
 }
 $('apps-btn').addEventListener('click', () => toggleMenu($('apps-btn'), $('apps-menu')));
 $('apps-menu').addEventListener('click', (e) => { if (e.target.closest('a')) toggleMenu($('apps-btn'), $('apps-menu'), false); });
@@ -145,7 +150,7 @@ export const overview: Page = {
   <div class="grid3">
     <section class="panel" aria-labelledby="apps-h"><header><h2 id="apps-h">Apps</h2><span class="meta">services with a home page, on this workspace's ports</span></header><div id="apps" style="display: flex; flex-direction: column; gap: var(--space-8)"></div><p class="foot" id="apps-foot"></p></section>
     <section class="panel" aria-labelledby="dash-h"><header><h2 id="dash-h">Aspire dashboard</h2></header><p id="dash-text" style="color: var(--ink-2)"></p><div id="dash-btn"></div><p class="foot" id="dash-foot"></p></section>
-    <section class="panel" aria-labelledby="ports-h"><header><h2 id="ports-h">Port window</h2><span class="grow"></span><span class="meta" id="ports-used"></span></header><span class="big" id="range"></span><div class="pbar" aria-hidden="true" id="ports-bar" hidden><div></div></div><div class="portmap" id="portmap"></div><p class="foot" id="ports-foot">Windows come from the port pool in <code>~/.stackfork/config.json</code>, one per workspace. <code>sfk rm</code> frees it.</p></section>
+    <section class="panel" aria-labelledby="ports-h"><header><h2 id="ports-h">Port window</h2><span class="grow"></span><span class="meta" id="ports-used"></span></header><span class="big" id="range"></span><div class="pbar" aria-hidden="true" id="ports-bar" hidden><div></div></div><div class="portmap" id="portmap"></div><p class="foot" id="ports-foot">Windows come from the port pool in <code>~/.stackfork/config.json</code>, one per workspace. Removing the workspace frees it.</p></section>
   </div>
   <section class="panel" id="targets-panel" aria-labelledby="targets-h" hidden><header><h2 id="targets-h">Targets</h2><span class="meta" id="targets-meta"></span></header><ul class="sfa-tiles" id="targets"></ul><p class="foot">A target is where a service's dependency points: local, dev, stage. The Services tab shows each one.</p></section>
   <section class="table-box" aria-labelledby="repos-h">
@@ -159,7 +164,6 @@ export const overview: Page = {
     <div class="sfa-dialog__head"><h2 class="sfa-dialog__title" id="diff-h"></h2><p class="sfa-dialog__sub" id="diff-sub"></p></div>
     <div class="sfa-dialog__body" id="diff-body"></div>
     <div class="sfa-dialog__foot">
-      <p class="sfa-effects__foot" id="diff-cmd"></p>
       <div class="sfa-dialog__actions end"><button value="close" class="sfa-btn" autofocus>Close</button></div>
     </div>
   </form>
@@ -182,11 +186,11 @@ function renderBody() {
       el('div', {}, el('span', {}, el('span', { className: 'mono', style: 'font-weight: 600', textContent: a.service }), ' ', el('span', { className: 'small', textContent: on ? (st || 'not started').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() : 'stopped' })), el('span', { className: 'mono', textContent: a.url })),
       on && st === 'Running' ? ext(a.url, 'Open', 'sfa-btn') : null);
   }) : el('p', { className: 'muted', textContent: 'No service of the stack has "home" in services.jsonc.' }));
-  fill($('apps-foot'), on ? ['Same as ', code('sfk open ' + ID + ' --app <service>')] : 'Up the workspace to open its apps.');
+  fill($('apps-foot'), on ? null : 'Up the workspace to open its apps.');
   const n = res.filter((r) => r.type !== 'Group').length;
   $('dash-text').textContent = on ? 'Resources, console logs, traces and metrics of ' + (n ? 'the ' + plural(n, 'service') : 'every service') + ' in this workspace.' : ID + ' is stopped. The dashboard starts with its stack.';
-  fill($('dash-btn'), on ? runBtn('Open dashboard', ['open', ID, '--dashboard'], 'sfa-btn--primary') : null);
-  fill($('dash-foot'), on ? ['The link carries a fresh login token, so it never shows here. Same as ', code('sfk open ' + ID + ' --dashboard')] : ['Use Up above. Same as ', code('sfk up ' + ID)]);
+  fill($('dash-btn'), on ? runBtn('Open dashboard', ['open', ID, '--dashboard'], 'sfa-btn--primary') : panelUp());
+  fill($('dash-foot'), on ? 'The link carries a fresh login token, so it never shows here.' : null);
   $('range').textContent = row.portStart ? row.portStart + '-' + row.portEnd : 'usual ports';
   const portOf = (u) => { const m = /:(\\d+)/.exec(String(u).replace(/^[a-z]+:[/][/]/, '')); return m ? Number(m[1]) : null; };
   const ports = [];
@@ -206,7 +210,7 @@ function renderBody() {
   for (const r of res) for (const v of Object.values(r.targets || {})) { const t = v.replace(/ \\(unavailable\\)$/, ''); counts[t] = (counts[t] || 0) + 1; }
   const kinds = Object.keys(counts);
   $('targets-panel').hidden = !moduleOn('targets') || !kinds.length;
-  $('targets-meta').textContent = 'where the services of ' + ID + ' point, from sfk ls ' + ID;
+  $('targets-meta').textContent = 'where the services of ' + ID + ' point';
   fill($('targets'), kinds.map((k) => el('li', { className: 'sfa-tile' }, el('span', { className: 'sfa-tile__count', textContent: counts[k] }),
     el('span', {}, el('span', { className: 'sfa-tag sfa-tag--' + (['local', 'dev', 'stage'].includes(k) ? k : 'other'), textContent: k })))));
   $('root').textContent = tilde(row.root || '');
@@ -252,7 +256,7 @@ function renderRepos() {
         el('td', {}, el('div', { className: 'row', style: 'flex-wrap: nowrap; justify-content: flex-end; gap: var(--space-6)' },
           codeOn() ? runBtn('VS Code', ['open', ID, '--code', g.folder], 'sfa-btn--small', 'Open ' + g.folder + ' in VS Code') : null, diffBtn(g))));
     }));
-  fill($('repos-foot'), reposErr ? el('span', { className: 'err', textContent: 'sfk ls --git failed: ' + reposErr }) : reposAt ? ['Read at ' + clock(new Date(reposAt)) + '; again on focus and every 30 s. Same as ', code('sfk ls --git')] : null);
+  fill($('repos-foot'), reposErr ? el('span', { className: 'err', textContent: "Couldn't read the repos: " + reposErr }) : reposAt ? 'Read at ' + clock(new Date(reposAt)) + '; again on focus and every 30 s.' : null);
 }
 function diffArgv(g) { return ID === 'main' && stackName ? ['ls', 'main', '--diff', g.folder, '--stack', stackName] : ['ls', ID, '--diff', g.folder]; }
 // Nothing to diff: no commit ahead of the base and a clean tree.
@@ -269,7 +273,6 @@ async function showDiff(g) {
   $('diff-sub').textContent = 'Against origin/' + g.base + ', with uncommitted and untracked files.';
   fill($('diff-body'), el('p', { className: 'small', role: 'status', textContent: 'Reading the diff…' }));
   const argv = diffArgv(g);
-  fill($('diff-cmd'), 'Same as ', code('sfk ' + argv.join(' ')));
   const m = focusMark(document.body);
   d.addEventListener('close', () => {
     if (d.contains(document.activeElement)) document.activeElement.blur();
@@ -277,7 +280,7 @@ async function showDiff(g) {
   }, { once: true });
   d.showModal();
   let body;
-  try { body = diffView(await sfk(argv)); } catch (e) { body = el('p', { className: 'err', role: 'alert', textContent: 'sfk ' + argv.join(' ') + ': ' + e.message }); }
+  try { body = diffView(await sfk(argv)); } catch (e) { body = el('p', { className: 'err', role: 'alert', textContent: "Couldn't read the diff: " + e.message }); }
   if (n === diffSeq && d.open) fill($('diff-body'), body);
 }
 function diffView(x) {
@@ -386,7 +389,7 @@ async function bulk(verb) {
   const V = verb === 'start' ? 'Start' : 'Stop';
   const yes = await confirmDialog(V + ' ' + plural(list.length, 'service'), list.join(', '),
     verb === 'start' ? 'Starts them one at a time, each with the targets it points at now.' : 'Stops them one at a time. The AppHost of ' + ID + ' stays up; Down stops it as well.',
-    'sfk aspire --ws ' + ID + ' resource <service> ' + verb, V + ' all', verb === 'stop');
+    V + ' all', verb === 'stop');
   if (!yes) return;
   await hold(async () => {
     const failed = [];
@@ -408,8 +411,7 @@ async function switchTo(r, dep, to) {
   const on = r.state === RUN, d = svcs().find((x) => x.name === s.from);
   let text = on ? 'Restarts ' + r.name + ', and only it; the rest of ' + ID + ' keeps running.' : 'Nothing restarts: ' + r.name + ' is not started, so the new target is used on its next start.';
   if (to === 'local' && d && canStart(d)) text += ' ' + d.name + ' is not running in ' + ID + ': ' + r.name + ' gets no answer from it until it starts.';
-  const yes = await confirmDialog('Point ' + dep + ' of ' + r.name + ' at ' + to, dep + ': ' + (s.current || 'none') + ' → ' + to, text,
-    'sfk aspire --ws ' + ID + ' resource ' + r.name + ' switch-' + dep + ' --value ' + to, 'Switch');
+  const yes = await confirmDialog('Point ' + dep + ' of ' + r.name + ' at ' + to, dep + ': ' + (s.current || 'none') + ' → ' + to, text, 'Switch');
   if (!yes) return;
   await hold(async () => {
     setBusy('Switching ' + dep + ' of ' + r.name + ' to ' + to + '…');
@@ -424,15 +426,15 @@ async function switchTo(r, dep, to) {
 async function saveTarget(r, dep, s, to) {
   const up = !!detail, set = r.name + '.' + dep + '=' + (to === s.default ? '' : to);
   const yes = await confirmDialog('Point ' + dep + ' of ' + r.name + ' at ' + to, dep + ': ' + (s.current || 'none') + ' → ' + to + (to === s.default ? ', back to the default' : s.default ? ', default ' + s.default : ''),
-    'Saves the choice for ' + ID + '. Nothing starts or restarts: ' + (up ? r.name + ' is not started, so it uses the new target on its next start.' : ID + ' is stopped, so ' + r.name + ' uses the new target on the next sfk up.'),
-    'sfk targets ' + ID + ' ' + set, 'Save');
+    'Saves the choice for ' + ID + '. Nothing starts or restarts: ' + (up ? r.name + ' is not started, so it uses the new target on its next start.' : ID + ' is stopped, so ' + r.name + ' uses the new target on its next Up.'),
+    'Save');
   if (!yes) return;
   await hold(async () => {
     setBusy('Saving ' + dep + ' of ' + r.name + ': ' + to + '…');
     try {
       const a = await answer(['targets', ID, set]);
       const w = a.exit ? a.lines.filter((l) => l.type === 'warning' && l.code === 'switch-failed').pop() : null;
-      if (a.exit && !w) throw new Error('sfk targets failed (exit ' + a.exit + ').');
+      if (a.exit && !w) throw new Error('Saving failed (exit ' + a.exit + ').');
       tell($('msg'), w ? 'Saved, but not applied now: ' + w.message : dep + ' of ' + r.name + ' now points at ' + to + '. ' + (up ? 'It is used on its next start.' : 'It is used on the next start of ' + ID + '.'));
     } catch (e) {
       tell($('msg'), 'Could not point ' + dep + ' of ' + r.name + ' at ' + to + ': ' + e.message, true);
@@ -451,12 +453,6 @@ async function startDep(d) {
     }
   });
 }
-// The head has an Up button too; this one has its own data-life, so focus comes back to it after its preview.
-function panelUp() {
-  const b = lifeButtons(ID, row.state, redraw, loadWs)[0];
-  b.dataset.life = ID + ' up panel';
-  return b;
-}
 function renderBody() {
   if (!row) return;
   if (row.state !== 'running' || !detail) {
@@ -464,7 +460,7 @@ function renderBody() {
     const on = row.state === 'running';
     const saved = on ? [] : savedSvcs();
     fill($('bar'), el('span', { className: 'muted', textContent: on ? 'The stack runs, but its services could not be read.' : saved.length ? ID + ' is stopped. Targets picked here are saved and used on its next start.' : 'Services show while the stack runs.' }),
-      saved.length ? [el('span', { className: 'grow' }), cli('sfk targets ' + ID)] : null);
+      null);
     $('svcs').hidden = !saved.length;
     if (!saved.some((r) => r.name === pick)) pick = saved.length ? saved[0].name : null;
     fill($('svcs'), saved.length ? el('h3', { className: 'grp' }, el('span', { textContent: 'With dependencies' }), el('span', { className: 'cnt', textContent: 'stopped' })) : null, saved.map((r) => {
@@ -476,9 +472,9 @@ function renderBody() {
     }));
     const r = saved.find((x) => x.name === pick);
     fill($('detail'), el('section', { className: 'panel' }, el('h2', { textContent: on ? 'Services of ' + ID + ' could not be read' : ID + ' is stopped' }),
-      el('p', { style: 'color: var(--ink-2)' }, on ? ['The page runs ', code('sfk ls ' + ID), ' again every 5 s.'] : 'Up the workspace to see its services, their health and URLs.' + (saved.length ? ' Where each service points can be set now.' : '')),
+      el('p', { style: 'color: var(--ink-2)' }, on ? 'The page tries again every 5 s.' : 'Up the workspace to see its services, their health and URLs.' + (saved.length ? ' Where each service points can be set now.' : '')),
       on ? null : el('div', {}, panelUp())),
-      !on && chosen && chosen.error ? el('section', { className: 'panel' }, el('h2', { textContent: 'Points at' }), el('p', { className: 'err', textContent: 'sfk targets ' + ID + ' failed: ' + chosen.error })) : null,
+      !on && chosen && chosen.error ? el('section', { className: 'panel' }, el('h2', { textContent: 'Points at' }), el('p', { className: 'err', textContent: "Couldn't read the saved targets: " + chosen.error })) : null,
       r ? pointsPanel(r) : null);
     return;
   }
@@ -500,7 +496,7 @@ function renderBody() {
     pill,
     el('span', {}, el('span', { className: 'sfa-dot sfa-dot--idle', 'aria-hidden': 'true' }), ' ' + res.filter((r) => !r.state || r.state === 'NotStarted').length + ' not started'),
     el('span', { className: 'muted', textContent: 'Services don’t start on their own: start the ones the task needs.' }),
-    el('span', { className: 'grow' }), cli('sfk ls ' + ID),
+    el('span', { className: 'grow' }),
     el('span', { className: 'row' }, all('start', toStart), all('stop', toStop)));
   const groups = new Map();
   for (const r of res) { const g = groupOf(r, detail.resources); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); }
@@ -551,7 +547,7 @@ function renderBody() {
         el('span', { textContent: 'Repo' }), el('span', { className: r.repo ? 'mono' : 'muted', textContent: r.repo || 'not a repo service' }),
         el('span', { textContent: 'Health check' }), el('span', { className: r.healthPath ? 'mono' : 'muted', textContent: r.healthPath || 'none: judge from its logs' }),
         el('span', { textContent: 'State' }), el('span', { className: 'mono', textContent: r.state + (r.health ? ' · ' + r.health : '') })),
-      el('p', { className: 'small' }, 'Start, Stop and Restart show what they do first, then run ', code(cmdOf(r.name, '<start|stop|restart>')), '; Logs opens its console logs in the dashboard: ', code('sfk open ' + ID + ' --logs ' + r.name), '.')),
+      el('p', { className: 'small', textContent: 'Start, Stop and Restart show what they do first. Logs opens its console logs in the dashboard.' })),
     moduleOn('targets') ? [pointsPanel(r), usedByPanel(r)] : null);
   if (pv && pv.focus) { pv.focus = false; const p = $('detail').querySelector('[data-key="pv"]'); if (p) p.focus(); }
 }
@@ -573,7 +569,7 @@ function downDeps(r) {
 }
 function preview(r) {
   if (!pv) return null;
-  const verb = pv.verb, c = cmdOf(r.name, verb);
+  const verb = pv.verb, title = (verb === 'restart' ? 'Restart ' : verb === 'stop' ? 'Stop ' : 'Start ') + r.name;
   const ds = verb === 'stop' ? [] : downDeps(r), users = verb === 'start' ? [] : localUsers(r);
   const also = ds.filter((d) => !pv.skip[d]), left = ds.filter((d) => pv.skip[d]);
   const what = verb === 'restart' ? 'restarts ' + r.name + ' with the targets below; the rest of ' + ID + ' keeps running'
@@ -583,20 +579,20 @@ function preview(r) {
   const close = () => { pv = null; renderBody(); const b = $('detail').querySelector('[data-key="act-' + verb + '"]'); if (b) b.focus(); };
   const cancel = el('button', { type: 'button', className: 'sfa-btn', textContent: 'Cancel' });
   cancel.addEventListener('click', close);
-  const ok = el('button', { type: 'button', className: 'sfa-btn sfa-btn--primary', textContent: 'Run', 'aria-label': 'Run ' + c, disabled: !!busy || !(verb === 'start' ? canStart(r) : verb === 'stop' ? canStop(r) : !r.commands || r.commands.includes(verb)) });
+  const ok = el('button', { type: 'button', className: 'sfa-btn sfa-btn--primary', textContent: 'Run', 'aria-label': 'Run: ' + title, disabled: !!busy || !(verb === 'start' ? canStart(r) : verb === 'stop' ? canStop(r) : !r.commands || r.commands.includes(verb)) });
   ok.addEventListener('click', () => runPv(r, verb, also, left));
   const box = el('div', { className: 'sfa-effects', role: 'group', 'aria-labelledby': 'pv-h', tabIndex: -1, 'data-key': 'pv',
     style: 'padding: var(--space-10) var(--space-12); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-8)' },
-    el('div', { className: 'sfa-effects__head' }, el('h3', { className: 'sfa-effects__title', id: 'pv-h', textContent: (verb === 'restart' ? 'Restart ' : verb === 'stop' ? 'Stop ' : 'Start ') + r.name }),
+    el('div', { className: 'sfa-effects__head' }, el('h3', { className: 'sfa-effects__title', id: 'pv-h', textContent: title }),
       el('span', { className: 'sfa-effects__hint', textContent: 'Preview: nothing has run yet.' })),
-    el('ol', { className: 'sfa-effects__list' }, also.map((d) => fxRow('sfk', 'sfk', 'starts ' + d + ' first', cmdOf(d, 'start'))), fxRow(verb === 'restart' ? 'restart' : 'sfk', verb === 'restart' ? '' : 'sfk', what, c)),
+    el('ol', { className: 'sfa-effects__list' }, also.map((d) => fxRow('start', 'sfk', 'starts ' + d + ' first')), fxRow(verb, verb === 'restart' ? '' : 'sfk', what)),
     warn ? el('div', { className: 'sfa-banner sfa-banner--warn' }, el('p', { textContent: warn }), ds.map((d) => {
       const i = el('input', { type: 'checkbox', id: 'also-' + d, checked: !pv.skip[d], disabled: !!busy });
       i.addEventListener('change', () => { pv.skip[d] = !i.checked; renderBody(); });
       return el('label', { className: 'sfa-check' }, i, el('span', { className: 'sfa-check__label' }, el('span', {}, 'Also start ', code(d))));
     })) : null,
     el('div', { style: 'display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--line-2)' },
-      el('p', { className: 'sfa-effects__foot', style: 'flex: 1 1 280px; min-width: 0' }, 'Same as ', code(c)), cancel, ok));
+      el('span', { className: 'grow' }), cancel, ok));
   box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
   return box;
 }
@@ -622,7 +618,7 @@ async function runPv(r, verb, also, left) {
         s.addEventListener('click', () => { pick = left[0]; pv = { svc: left[0], verb: 'start', skip: {}, focus: true }; renderBody(); });
         extra = el('div', { className: 'warnline', style: 'flex-basis: 100%' }, el('span', { textContent: left.join(', ') + (left.length === 1 ? ' is' : ' are') + ' not running in ' + ID + ': start ' + (left.length === 1 ? 'it' : 'them') + ' too, nothing starts on its own.' }), s);
       }
-      ran((also.length ? 'Started ' + also.join(', ') + ' first. ' : '') + DONE[verb], cmdOf(r.name, verb), extra);
+      ran((also.length ? 'Started ' + also.join(', ') + ' first. ' : '') + DONE[verb], extra);
     } catch (e) {
       tell($('msg'), 'Could not ' + v + ' ' + now + ': ' + e.message, true);
     }

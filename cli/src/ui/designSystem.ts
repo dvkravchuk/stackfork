@@ -577,7 +577,7 @@ a.sfa-tag--outline:hover { border-color: currentColor; box-shadow: none; }
 .sfa-pr__link { font-family: var(--font-mono); font-size: 11.5px; font-weight: 500; color: var(--link); }
 .sfa-pr__note { color: var(--ink-2); }
 
-/* Command: the exact sfk command an action runs */
+/* Command: a fix the user runs in a terminal */
 .sfa-cmd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-8); }
 .sfa-cmd__text {
   flex: 1 1 200px;
@@ -592,7 +592,6 @@ a.sfa-tag--outline:hover { border-color: currentColor; box-shadow: none; }
   overflow-wrap: anywhere;
 }
 .sfa-cmd__note { font-size: 11.5px; color: var(--muted); }
-.sfa-cli { font-family: var(--font-mono); font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 /* Code chip: a path, template or command shown as a value in a row or table cell */
 .sfa-code {
   font-family: var(--font-mono);
@@ -905,9 +904,7 @@ a.sfa-tag--outline:hover { border-color: currentColor; box-shadow: none; }
 .sfa-effects__kind--optional { color: var(--ink-2); background: var(--chip-bg); }
 .sfa-effects__body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .sfa-effects__text { font-size: 12.5px; overflow-wrap: anywhere; }
-.sfa-effects__cmd { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
-.sfa-effects__row--gone .sfa-effects__text,
-.sfa-effects__row--gone .sfa-effects__cmd { text-decoration: line-through; color: var(--muted); }
+.sfa-effects__row--gone .sfa-effects__text { text-decoration: line-through; color: var(--muted); }
 .sfa-effects__change { font-size: 10.5px; font-weight: 600; padding: 0 7px; border-radius: var(--radius-pill); }
 .sfa-effects__change--changed { color: var(--you); background: var(--you-bg); }
 .sfa-effects__change--gone { color: var(--fail); background: var(--fail-bg); }
@@ -934,7 +931,6 @@ a.sfa-tag--outline:hover { border-color: currentColor; box-shadow: none; }
 .sfa-effects__optional-label > :first-child { font-weight: 500; }
 .sfa-effects__foot { margin: 0; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
 .sfa-effects__foot code { color: var(--ink-2); }
-.sfa-effects__plan { font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
 
 /* Requirements checklist */
 .sfa-req { display: flex; flex-direction: column; gap: var(--space-6); padding-top: var(--space-12); border-top: 1px solid var(--line-2); }

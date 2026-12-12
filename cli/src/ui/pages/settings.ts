@@ -1,6 +1,6 @@
 import type { Page } from './shell.js';
 
-// Every control runs the sfk command shown under it and says where the value is saved.
+// Every control says where its value is saved.
 export const settings: Page = {
   title: 'Settings',
   nav: 'settings',
@@ -32,25 +32,25 @@ export const settings: Page = {
   <div class="layout">
     <div style="display: flex; flex-direction: column; gap: var(--space-4)">
       <h1 class="page-title">Settings</h1>
-      <p class="lead">Stack core is always on; port isolation, targets, Playwright and Claude sessions are optional. Every setting here runs the <code>sfk</code> command shown under it and is saved in a file.</p>
+      <p class="lead">Stack core is always on; port isolation, targets, Playwright and Claude sessions are optional. Each setting is saved in a file.</p>
     </div>
     <nav class="side" aria-label="Settings sections"><a href="#modules">Modules</a><a href="#appearance">Appearance</a><a href="#profile">Stack profile</a></nav>
     <div class="sections">
       <section id="modules" aria-labelledby="modules-h">
         <h2 id="modules-h">Modules</h2>
-        <p class="lead">Turning a module on runs its checks first; then it is Ready or Needs setup, and the switch is saved either way. Turning one off runs nothing, and its data stays. <code>sfk modules --json</code> lists every module with its state; <code>sfk doctor</code> includes these checks, see <a data-go="/health" href="/health">Health</a>.</p>
-        <div id="mods" style="display: flex; flex-direction: column; gap: var(--space-12)"><p class="empty">Reading sfk modules…</p></div>
+        <p class="lead">Turning a module on runs its checks first; then it is Ready or Needs setup, and the switch is saved either way. Turning one off runs nothing, and its data stays. <a data-go="/health" href="/health">Health</a> shows these checks too.</p>
+        <div id="mods" style="display: flex; flex-direction: column; gap: var(--space-12)"><p class="empty">Reading the modules…</p></div>
       </section>
       <section id="appearance" aria-labelledby="appearance-h">
         <h2 id="appearance-h">Appearance</h2>
         <div class="panel"><div class="moverow">
           <div><strong id="theme-l">Theme</strong><span class="meta" id="theme-note"></span></div>
-          <div class="ctl"><div class="sfa-seg" role="group" aria-labelledby="theme-l" id="theme"></div><code class="sfa-cli" id="theme-cmd"></code><span class="meta" id="theme-saved"></span><span class="say" id="theme-say" role="status"></span></div>
+          <div class="ctl"><div class="sfa-seg" role="group" aria-labelledby="theme-l" id="theme"></div><span class="meta" id="theme-saved"></span><span class="say" id="theme-say" role="status"></span></div>
         </div></div>
       </section>
       <section id="profile" aria-labelledby="profile-h">
         <h2 id="profile-h">Stack profile</h2>
-        <p class="lead">Read only here: change these in your terminal.</p>
+        <p class="lead">Read only here: change one in your terminal with <code>sfk settings set &lt;key&gt; &lt;value&gt;</code>.</p>
         <div class="panel" id="profile-list"></div>
       </section>
     </div>
@@ -58,15 +58,15 @@ export const settings: Page = {
 </main>`,
   script: `
 const ABOUT = {
-  stack: 'Isolated copies of the stack’s repos and services, run by the sfk CLI. Everything else plugs into it, so it cannot be turned off.',
+  stack: 'Isolated copies of the stack’s repos and services, run by stackfork. Everything else plugs into it, so it cannot be turned off.',
   ports: 'Every workspace gets its own window of ports, so main and any number of workspaces run side by side without a port clash.',
   targets: 'Point each dependency at dev, local or stage, per workspace: one service can call another on dev while a third runs locally.',
   playwright: 'One Chrome per workspace that Claude drives through playwright-cli, and a button that brings it to the front.',
-  sessions: 'The Claude sessions of each workspace: the Sessions page, their count on each workspace, and Claude buttons that open or resume one (sfk sessions, sfk open --claude).',
+  sessions: 'The Claude sessions of each workspace: the Sessions page, their count on each workspace, and Claude buttons that open or resume one.',
 };
 const PROFILE = [
-  ['default', 'Default stack', 'The stack sfk and this page use when none is picked.'],
-  ['ui.port', 'UI port', 'The port sfk ui listens on.'],
+  ['default', 'Default stack', 'The stack used when none is picked.'],
+  ['ui.port', 'UI port', 'The port this page is served on.'],
   ['ports.start', 'First port', 'Where the workspaces’ port windows start.'],
   ['ports.windowSize', 'Ports per workspace', 'The size of each workspace’s window.'],
   ['ports.maxWindows', 'Most windows', 'How many workspaces can hold a window at once.'],
@@ -83,7 +83,7 @@ function result(c) {
   const k = c.status === 'ok' ? 'ok' : c.status === 'warn' ? 'warn' : 'missing';
   return el('span', { className: 'sfa-req__result sfa-req__result--' + k, textContent: c.status === 'fail' ? 'missing' : c.status === 'warn' ? 'warning' : 'ok' });
 }
-// locked: why the switch can't change yet; it shows disabled with that line instead of the command.
+// locked: why the switch can't change yet; it shows disabled with that line.
 function switchRow(label, on, argv, saved, after, locked) {
   const say = el('span', { className: 'say', role: 'status' });
   const sw = el('button', { type: 'button', role: 'switch', className: 'sfa-switch', 'aria-checked': String(on), 'aria-label': label, disabled: !!locked });
@@ -92,7 +92,7 @@ function switchRow(label, on, argv, saved, after, locked) {
     try { await after(); } catch (e) { tell(say, e.message, true); }
   });
   return el('div', { className: 'ctl' }, el('span', { className: 'row' }, el('span', { className: 'small', style: 'font-size: 12px; color: var(--ink-2)', textContent: on ? 'On' : 'Off' }), sw),
-    locked ? el('span', { className: 'meta', textContent: locked }) : cli('sfk ' + argv(on).join(' ')), el('span', { className: 'meta', textContent: 'Saved in ' + saved }),
+    locked ? el('span', { className: 'meta', textContent: locked }) : null, el('span', { className: 'meta', textContent: 'Saved in ' + saved }),
     !locked ? el('span', { className: 'meta', textContent: 'Only you can change this: refused inside a Claude session' }) : null, say);
 }
 function moduleCard(m) {
@@ -125,7 +125,7 @@ function moduleCard(m) {
           m.name === 'ports' && m.on ? 'Can’t be turned off yet: workspaces on the usual ports are not built' : null)),
     el('p', { textContent: ABOUT[m.name] || '' }),
     el('div', { className: 'sfa-req' },
-      el('div', { className: 'sfa-req__head' }, disc, el('span', { className: 'grow' }), cli('sfk modules check ' + m.name), again),
+      el('div', { className: 'sfa-req__head' }, disc, el('span', { className: 'grow' }), again),
       said,
       el('div', { className: 'sfa-req__table', id, hidden: !shown },
         checks.length ? el('div', {},
@@ -150,7 +150,6 @@ function renderTheme() {
     return b;
   }));
   $('theme-note').textContent = t === 'system' ? 'Follows the system, now ' + (dark.matches ? 'dark' : 'light') + '.' : 'Always ' + t + '.';
-  $('theme-cmd').textContent = 'sfk settings set ui.theme ' + t;
   $('theme-saved').textContent = 'Saved in ' + config() + ' › ui.theme';
 }
 function renderProfile() {
@@ -159,13 +158,13 @@ function renderProfile() {
     const v = key.split('.').reduce((a, k) => (a ? a[k] : null), SETTINGS);
     const set = v !== null && v !== undefined;
     return el('div', { className: 'moverow' }, el('div', {}, el('strong', { textContent: title }), el('span', { style: 'color: var(--ink-2)', textContent: text })),
-      el('div', { className: 'ctl' }, el('span', { className: 'mono', textContent: set ? String(v) : 'not set' }), cli('sfk settings set ' + key + ' ' + (set ? v : '<stack>')),
-        el('span', { className: 'meta', textContent: 'Saved in ' + config() + ' › ' + key + (key === 'ui.port' ? ', used from the next sfk ui' : '') })));
+      el('div', { className: 'ctl' }, el('span', { className: 'mono', textContent: set ? String(v) : 'not set' }),
+        el('span', { className: 'meta', textContent: 'Saved in ' + config() + ' › ' + key + (key === 'ui.port' ? ', used from the next start of this page' : '') })));
   }));
 }
 function render() {
   fill($('mods'), MODULES.length ? MODULES.map(moduleCard)
-    : MODULES_ERR ? el('p', { className: 'err', textContent: 'sfk modules failed: ' + MODULES_ERR.message }) : el('p', { className: 'empty', textContent: 'sfk modules gave nothing.' }));
+    : MODULES_ERR ? el('p', { className: 'err', textContent: "Couldn't load the modules: " + MODULES_ERR.message }) : el('p', { className: 'empty', textContent: 'No modules found.' }));
   renderTheme();
   renderProfile();
 }

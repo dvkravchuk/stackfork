@@ -28,12 +28,12 @@ td.mod, .nw { white-space: nowrap; }
 `,
   body: `
 <div class="hhead">
-  <div><h1>Health</h1><span class="meta" id="what">Modules, tools, external systems and the catalog, from <code>sfk doctor</code></span></div>
+  <div><h1>Health</h1><span class="meta" id="what">Modules, tools, external systems and the catalog</span></div>
   <span class="grow"></span>
   <span class="meta" id="last"></span>
   <button type="button" class="sfa-btn" id="again">Run again</button>
 </div>
-<main id="body"><p class="empty">Running sfk doctor…</p></main>`,
+<main id="body"><p class="empty">Running the checks…</p></main>`,
   script: `
 const STACK_ROWS = { 'main-ports': 'Main ports', hosting: 'Stackfork.Hosting', hooks: 'Hooks', 'local-settings': 'Secrets file', 'excluded-ports': 'Windows excluded ports', stack: 'Stack', 'port-pool': 'Port pool', 'aspire-doctor': 'aspire doctor', 'aspire-installations': 'Aspire installations' };
 const NEED = { stack: 'always', apphost: 'the AppHost', tools: 'stack.jsonc tools' };
@@ -64,10 +64,10 @@ async function run(cached) {
   const target = stackName ? ['--stack', stackName] : [];
   const [doc, mods, exts] = await Promise.allSettled([sfk(['doctor'].concat(cached ? ['--cached'] : [], target)), sfk(['modules']), sfk(['ext'])]);
   $('again').disabled = false;
-  $('what').replaceChildren('Modules, tools, external systems and the catalog of stack ' + (stackName || '') + ', ', 'from ', code('sfk doctor' + (stackName ? ' --stack ' + stackName : '')));
+  $('what').textContent = 'Modules, tools, external systems and the catalog of stack ' + (stackName || '');
   if (doc.status === 'rejected') {
     $('last').textContent = 'Failed ' + clock();
-    fill($('body'), el('div', { className: 'sfa-banner sfa-banner--fail', role: 'status' }, el('strong', { textContent: 'sfk doctor did not finish.' }), el('p', { textContent: doc.reason.message })));
+    fill($('body'), el('div', { className: 'sfa-banner sfa-banner--fail', role: 'status' }, el('strong', { textContent: 'The checks did not finish.' }), el('p', { textContent: doc.reason.message })));
     return;
   }
   const checks = doc.value.checks;
@@ -87,7 +87,7 @@ async function run(cached) {
     : el('div', { className: 'sfa-banner sfa-banner--ok', role: 'status' }, el('p', {}, el('strong', { textContent: 'No problems. ' }), 'Tools, the stack and every external system checked out.')));
   const ready = modules.filter((m) => m.state === 'ready').length, setup = modules.filter((m) => m.state === 'needs-setup').length;
   out.push(panel('Modules', [el('span', { className: 'sfa-tag sfa-tag--done', textContent: ready + ' ready' }), setup ? el('span', { className: 'sfa-tag sfa-tag--you', textContent: setup + ' needs setup' }) : null,
-    el('span', { className: 'grow' }), cli('sfk modules --json'), el('a', { href: go('/settings'), textContent: 'Open Settings' })],
+    el('span', { className: 'grow' }), el('a', { href: go('/settings'), textContent: 'Open Settings' })],
     mods.status === 'rejected' ? el('p', { className: 'err', textContent: mods.reason.message }) : table(['Module', 'State', 'Checks', ''], modules.map((m) => {
       const bad = m.checks.filter((c) => c.status !== 'ok');
       const okN = m.checks.length - bad.length;
@@ -98,19 +98,19 @@ async function run(cached) {
         el('td', { className: 'small', textContent: okN + ' of ' + m.checks.length + ' ok' }),
         el('td', { style: 'color: var(--ink-2)' }, bad.length ? bad.map((c) => el('div', {}, el('span', { className: 'sfa-dot sfa-dot--' + (c.status === 'warn' ? 'warn' : 'down'), 'aria-hidden': 'true' }), ' ' + short(c.detail), c.fix ? el('div', { className: 'small' }, 'Run in your terminal: ', code(c.fix.cmd)) : null))
           : m.checks.length ? 'Nothing missing: ' + short(m.checks.map((c) => c.detail).join(', ')) : ''));
-    }), 'modt'), ['Turning a module on runs its checks first (', code('sfk modules enable <name>'), '); ', code('sfk modules check <name>'), ' runs them again.']));
+    }), 'modt'), 'Turning a module on runs its checks first; Check again in Settings runs them again.'));
   const toolsOk = groups.tools.filter((c) => c.status === 'ok').length;
   out.push(el('div', { className: 'cols tw' },
-    panel('Tools', [el('span', { className: 'sfa-tag sfa-tag--' + (toolsOk === groups.tools.length ? 'done' : 'fail'), textContent: toolsOk + ' of ' + groups.tools.length + ' ok' }), el('span', { className: 'grow' }), cli('<tool> --version')],
+    panel('Tools', [el('span', { className: 'sfa-tag sfa-tag--' + (toolsOk === groups.tools.length ? 'done' : 'fail'), textContent: toolsOk + ' of ' + groups.tools.length + ' ok' })],
       table(['Tool', 'Version', 'Path', 'Needed by', 'State'], groups.tools.map((c) => el('tr', {},
         el('td', { className: 'mono nw', textContent: c.name }),
         el('td', { className: 'mono small', textContent: c.version || short(c.detail) }),
         el('td', { className: 'mono small path', textContent: c.path ? tilde(c.path) : 'not on PATH' }),
         el('td', { className: 'small', textContent: neededBy(c.neededBy || []) }),
         el('td', { className: 'st' }, tag(c.status))))),
-      ['From the AppHost, the commands in services.jsonc and "tools" in stack.jsonc. ', code('sfk new'), ' checks only these, not the network.']),
+      'From the AppHost, the commands in services.jsonc and "tools" in stack.jsonc. Creating a workspace checks only these, not the network.'),
     el('div', { style: 'display: flex; flex-direction: column; gap: var(--space-16)' },
-      groups.vpn.length ? panel('VPN', [tag(groups.vpn[0].status), el('span', { className: 'grow' }), cli('stack.jsonc › vpn')], el('p', { textContent: groups.vpn[0].detail })) : null,
+      groups.vpn.length ? panel('VPN', [tag(groups.vpn[0].status)], el('p', { textContent: groups.vpn[0].detail })) : null,
       panel('Stack', null, table(['Check', 'Found', 'State'], groups.stack.map((c) => el('tr', {}, el('td', { className: 'nw', textContent: STACK_ROWS[c.name] || c.name }), el('td', { className: 'small', style: 'color: var(--ink-2)', textContent: short(c.detail) }), el('td', { className: 'st' }, tag(c.status)))))))));
   const ok = groups.ext.filter((c) => c.status === 'ok'), off = groups.ext.filter((c) => c.status === 'off'), bad = groups.ext.filter((c) => c.status !== 'ok' && c.status !== 'off');
   const tile = (n, cls, label) => el('li', { className: 'sfa-tile' + (n ? ' sfa-tile--' + cls : '') }, el('span', { className: 'sfa-tile__count', textContent: n }), el('span', { className: 'sfa-tile__label', textContent: label }));
@@ -122,11 +122,10 @@ async function run(cached) {
         targetsOff ? el('p', { className: 'small', textContent: 'Targets are off: no login or host check ran.' })
           : listed.length ? table(['System', 'Why', ''], listed.map((c) => el('tr', {}, el('td', { className: 'mono', textContent: c.name }), el('td', { className: 'small', style: 'color: var(--ink-2)', textContent: c.detail }), el('td', { className: 'st' }, tag(c.status))))) : null],
       'Doctor opens a connection and logs in where it has the secret.'),
-    panel('Catalog check', [errs ? el('span', { className: 'sfa-tag sfa-tag--fail', textContent: plural(errs, 'error') }) : null, warns ? el('span', { className: 'sfa-tag sfa-tag--you', textContent: plural(warns, 'warning') }) : null,
-      el('span', { className: 'grow' }), cli('sfk check' + (stackName ? ' --stack ' + stackName : ''))],
+    panel('Catalog check', [errs ? el('span', { className: 'sfa-tag sfa-tag--fail', textContent: plural(errs, 'error') }) : null, warns ? el('span', { className: 'sfa-tag sfa-tag--you', textContent: plural(warns, 'warning') }) : null],
       catalog.map((c) => el('div', { className: 'sfa-banner sfa-banner--' + (c.status === 'ok' ? 'note' : c.status === 'warn' ? 'warn' : 'fail') }, el('p', {}, tag(c.status), ' ', c.detail))),
-      'Checks stack.jsonc, services.jsonc, externals.jsonc, secrets.jsonc and personal.jsonc against each other. An error stops sfk up; a warning does not.')));
-  out.push(el('p', { className: 'small' }, 'Health shows ', code('sfk doctor --json'), '. Secrets stay in secrets.jsonc and personal.jsonc; no value reaches this page.'));
+      'Checks stack.jsonc, services.jsonc, externals.jsonc, secrets.jsonc and personal.jsonc against each other. An error stops Up; a warning does not.')));
+  out.push(el('p', { className: 'small', textContent: 'Secrets stay in secrets.jsonc and personal.jsonc; no value reaches this page.' }));
   fill($('body'), out);
 }
 $('again').addEventListener('click', () => run(false));

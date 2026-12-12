@@ -26,7 +26,6 @@ tr.pick[aria-selected="true"] td:first-child { box-shadow: inset 1px 0 0 var(--s
   <span class="grow"></span>
   <span class="meta" id="checked">Logins not checked yet</span>
   <button type="button" class="sfa-btn" id="check">Check logins</button>
-  <code class="sfa-cli">sfk doctor --json</code>
 </div>
 <div class="bar">
   <label class="sfa-field sfa-field--inline"><span class="sfa-field__label">Search</span><input type="search" id="q" placeholder="name, kind, host…" autocomplete="off"></label>
@@ -56,7 +55,7 @@ function dotOf(x) {
 }
 function address(x) { return x.url || (x.host ? x.host + (x.port ? ':' + x.port : '') : ''); }
 function render() {
-  $('what').textContent = 'External systems of stack ' + (stackName || '') + ', from sfk ext';
+  $('what').textContent = 'External systems of stack ' + (stackName || '');
   const kinds = [...new Set(list.map((x) => x.kind))].sort();
   fill($('kinds'), ['all'].concat(kinds).map((k) => {
     const b = el('button', { type: 'button', className: 'sfa-seg__item', 'aria-pressed': String(kind === k), 'data-key': 'kind-' + k }, (k === 'all' ? 'All' : k) + ' ', el('span', { className: 'sfa-seg__count', textContent: list.filter((x) => k === 'all' || x.kind === k).length }));
@@ -98,7 +97,7 @@ function renderDetail(x) {
       el('span', { textContent: what }),
       x.missing.length ? el('span', { className: 'warnt', textContent: 'missing ' + x.missing.join(', ') + ' in secrets.jsonc' }) : none ? el('span', { className: 'muted', textContent: 'none' }) : el('span', { className: 'row' }, el('span', { className: 'mask', textContent: '••••••••••' }), copy)),
     said,
-    none ? null : el('p', { className: 'small', style: 'border-top: 1px solid var(--line-2); padding-top: var(--space-10)' }, 'Copy runs ', code('sfk ext ' + x.name + ' --copy'), ': the value goes to the clipboard and never reaches this page.'));
+    none ? null : el('p', { className: 'small', style: 'border-top: 1px solid var(--line-2); padding-top: var(--space-10)' }, 'Copy puts the value on the clipboard; it never reaches this page.'));
 }
 async function load() {
   if (!moduleOn('targets')) {

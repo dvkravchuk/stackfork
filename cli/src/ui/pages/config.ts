@@ -105,7 +105,7 @@ export const config: Page = {
 <div class="sub">
   <h1>Stack config</h1>
   <code class="sfa-code" id="dir"></code>
-  <span id="check"><span class="meta">sfk check …</span></span>
+  <span id="check"><span class="meta">Checking…</span></span>
   <span class="grow"></span>
   <div class="sfa-seg" role="group" aria-label="View">
     <button type="button" class="sfa-seg__item" id="v-form" aria-pressed="true">Form</button>
@@ -122,7 +122,7 @@ export const config: Page = {
     <nav class="files" aria-label="Config files" id="files">
       <div class="sfa-field"><label class="sfa-field__label" for="q">Search entries</label><input type="search" id="q" placeholder="shop-web, sql-dev, redis-local…" autocomplete="off" spellcheck="false"></div>
       <div id="tree"></div>
-      <p class="legend"><span><span class="sfa-dot dot-fail" aria-hidden="true"></span>sfk check error</span><span><span class="sfa-dot dot-warn" aria-hidden="true"></span>sfk check warns</span><span><span class="sfa-dot dot-dirty" aria-hidden="true"></span>unsaved</span></p>
+      <p class="legend"><span><span class="sfa-dot dot-fail" aria-hidden="true"></span>check error</span><span><span class="sfa-dot dot-warn" aria-hidden="true"></span>check warning</span><span><span class="sfa-dot dot-dirty" aria-hidden="true"></span>unsaved</span></p>
     </nav>
     <section class="edit" id="edit" aria-label="Selected entry">
       <div id="head"></div>
@@ -185,7 +185,7 @@ async function loadFile(f) {
   try {
     const g = await sfk(['config', 'get', f]);
     let bad = g.parseError || null;
-    if (!bad && g.text !== null && g.value === undefined) bad = 'sfk config get gave no parsed value.';
+    if (!bad && g.text !== null && g.value === undefined) bad = 'The file could not be read as JSON.';
     if (!bad && g.value !== null && g.value !== undefined && !isObj(g.value)) bad = 'The file is not a JSON object.';
     const saved = bad ? null : isObj(g.value) ? g.value : {};
     F[f] = { path: g.path, hash: g.hash, text: g.text, parseError: bad, saved, doc: clone(saved), err: null };
@@ -307,9 +307,9 @@ async function addEntry(kind, x) {
   focusId(fid(f, ['repos', i, 'base']));
 }
 const LEFT = {
-  svc: (o) => 'Not changed: target picks saved in workspaces for ' + o + ', and running workspaces until their next sfk up.',
-  ext: () => 'Not changed: the sfk ext names of its environments, and running workspaces until their next sfk up.',
-  env: (o) => 'Not changed: workspaces whose saved target is ' + o + ', a default set in secrets.jsonc, and its sfk ext name.',
+  svc: (o) => 'Not changed: target picks saved in workspaces for ' + o + ', and running workspaces until their next Up.',
+  ext: () => 'Not changed: the names of its environments in Systems, and running workspaces until their next Up.',
+  env: (o) => 'Not changed: workspaces whose saved target is ' + o + ', a default set in secrets.jsonc, and its name in Systems.',
   repo: (o) => 'Not changed: the folder itself. Rename ' + o + ' under the stack root yourself; workspaces made before keep repos/' + o + '.',
 };
 function refList(R) { return el('ul', { className: 'refs' }, R.map((r) => el('li', { className: 'mono', textContent: r.where }))); }
@@ -333,7 +333,7 @@ async function renameEntry(kind, old, x) {
 async function removeEntry(kind, name, x, path) {
   const R = refsTo(docs(), kind, name, x).filter((r) => !r.self);
   const ok = await confirmDialog('Remove ' + KIND[kind] + ' ' + name + '?', FILE[kind] + (x ? ' › ' + x : ''),
-    (R.length ? 'These still name it and break: ' + R.map((r) => r.where).join(', ') + '. ' : 'Nothing else in the stack files names it. ') + 'It goes when you save; Revert brings it back.', null, 'Remove', true);
+    (R.length ? 'These still name it and break: ' + R.map((r) => r.where).join(', ') + '. ' : 'Nothing else in the stack files names it. ') + 'It goes when you save; Revert brings it back.', 'Remove', true);
   if (!ok) return;
   put(FILE[kind], path, undefined);
   if (kind === 'svc' || kind === 'ext') { sel = null; render(); focusId('entry-title'); return; }
@@ -392,7 +392,7 @@ function ownerOf(r) {
 async function pick(key, fromForm) {
   const e = entryByKey(key);
   if (!e) return;
-  if (mode === 'jsonc' && e.file !== jfile && textDirty() && !(await confirmDialog('Leave ' + jfile + '?', 'Your edits are not saved.', 'They go when you open another file.', null, 'Leave', true))) return;
+  if (mode === 'jsonc' && e.file !== jfile && textDirty() && !(await confirmDialog('Leave ' + jfile + '?', 'Your edits are not saved.', 'They go when you open another file.', 'Leave', true))) return;
   sel = e.key;
   editing = null; picker = false; replaceOpen = false; secSay = null;
   const q = new URLSearchParams(location.search);
@@ -425,7 +425,7 @@ function renderToast() {
 }
 async function checkLine() {
   try { chk = await sfk(['check']); checkAt = new Date(); }
-  catch (e) { chk = null; fill($('check'), el('span', { className: 'meta', textContent: 'sfk check: ' + e.message })); $('check-list').hidden = true; renderNav(); return; }
+  catch (e) { chk = null; fill($('check'), el('span', { className: 'meta', textContent: "Couldn't run the check: " + e.message })); $('check-list').hidden = true; renderNav(); return; }
   renderCheck();
   renderNav();
 }
@@ -433,7 +433,7 @@ function renderCheck() {
   if (!chk) return;
   const ne = arr(chk.errors).length, nw = arr(chk.warnings).length, t = ne ? 'down' : nw ? 'warn' : 'ok';
   fill($('check'), el('button', { type: 'button', id: 'check-btn', className: 'sfa-disclosure', 'aria-expanded': String(checkOpen), 'aria-controls': 'check-list', onclick: () => { checkOpen = !checkOpen; renderCheck(); } },
-    caret(), el('span', { className: 'sfa-dot sfa-dot--' + t, 'aria-hidden': 'true' }), code('sfk check'), el('span', { className: 'sfa-disclosure__summary', textContent: plural(ne, 'error') + ' · ' + plural(nw, 'warning') })));
+    caret(), el('span', { className: 'sfa-dot sfa-dot--' + t, 'aria-hidden': 'true' }), el('span', { textContent: 'Check' }), el('span', { className: 'sfa-disclosure__summary', textContent: plural(ne, 'error') + ' · ' + plural(nw, 'warning') })));
   const row = (m, err) => {
     const e = entryByKey(entryOfMessage(m) || '');
     return el('div', { className: 'crow' }, el('span', { className: 'sfa-dot sfa-dot--' + (err ? 'down' : 'warn'), 'aria-hidden': 'true' }),
@@ -444,7 +444,7 @@ function renderCheck() {
   $('check-list').hidden = !checkOpen;
   fill($('check-list'), el('div', { className: 'sfa-banner sfa-banner--' + (ne ? 'fail' : nw ? 'warn' : 'ok') },
     arr(chk.errors).map((m) => row(m, true)), arr(chk.warnings).map((m) => row(m, false)), ne + nw ? null : el('p', { textContent: 'No errors or warnings.' }),
-    el('p', { className: 'small' }, 'Last run ', code('sfk check'), ' at ' + clock(checkAt) + '. It checks the saved files; Save checks your edits in a copy of the stack folder first.')));
+    el('p', { className: 'small', textContent: 'Last checked at ' + clock(checkAt) + '. It checks the saved files; Save checks your edits in a copy of the stack folder first.' })));
 }
 
 // Navigator
@@ -567,7 +567,7 @@ function chip(s) {
   if (s.kind === 'secret') return link(t, 'sec:Secrets:' + s.name, 'Secret ' + s.name + ' in secrets.jsonc', 'you');
   if (s.kind === 'cfg') return /^Personal:/i.test(s.name) ? link(t, 'per:Personal', 'A value in personal.jsonc', 'other') : plainTag(t, 'A config value');
   if (s.kind === 'svc' && Object.hasOwn(svcs(), s.name)) return link(t, 'svc:' + s.name, 'From service ' + s.name, 'other');
-  return plainTag(t, 'Filled by sfk');
+  return plainTag(t, 'Filled by stackfork');
 }
 function chips(v) {
   if (String(v) === '') return el('span', { className: 'small', textContent: '(empty)' });
@@ -651,7 +651,7 @@ function formService(n) {
   const groups = keys((D(f) || {}).groups);
   const gopts = groups.map((g) => ({ value: g, label: g + ' (group)' })).concat(keys(svcs()).filter((x) => x !== n && !groups.includes(x)).map((x) => ({ value: x })));
   const ports = isObj(s.ports) ? s.ports : {}, wp = isObj(s.workspacePorts) ? s.workspacePorts : {};
-  const runCard = card('Run', null, 'How sfk starts it in main and in every workspace', el('div', { className: 'grid' },
+  const runCard = card('Run', null, 'How stackfork starts it in main and in every workspace', el('div', { className: 'grid' },
     field(f, p([run]), run, { full: true }),
     run === 'yarn' || run === 'npm' ? field(f, p(['script']), 'script', { ph: 'start' }) : null,
     run === 'command' ? field(f, p(['cwd']), 'cwd', { ph: 'the stack folder' }) : null,
@@ -668,7 +668,7 @@ function formService(n) {
     s.workspaceArgs !== undefined ? ro('workspaceArgs · edit in JSONC', arr(s.workspaceArgs).join(' '), true) : null,
     flag(f, p(['autoStart']), 'autoStart', 'starts with the stack; off means you start it'),
     flag(f, p(['sharedPorts']), 'sharedPorts', 'keeps main’s ports in every workspace'),
-    flag(f, p(['otel']), 'otel', 'sends traces (sfk ls shows it)')));
+    flag(f, p(['otel']), 'otel', 'sends traces')));
   const uses = usesOf(s), D0 = docs(), pov = at(D('personal.jsonc'), ['Services', n, 'uses']) || {};
   const taken = new Set(Object.entries(uses).flatMap(([k, u]) => [k, sourceOf(k, u)]));
   const addDep = (x, svc) => {
@@ -716,7 +716,7 @@ function depRow(n, k, u, D0, pov) {
   if (!isSvc && !isObj(X)) env = [el('p', { className: 'small', textContent: 'A switch of its own: its targets come from envByTarget.' }), ebBtn ? el('div', { className: 'row addrow' }, ebBtn) : null];
   else if (xenv && !isObj(u.env)) env = [el('p', { className: 'small' }, 'No env here: it takes the env of ', link('externals.jsonc › ' + src, 'ext:' + src, 'External ' + src, 'other'), ' (' + keys(X[xenv]).join(', ') + ').'),
     el('div', { className: 'row addrow' }, el('button', { type: 'button', className: 'sfa-btn sfa-btn--small', textContent: '+ Add variable', onclick: () => addVar(f, P.concat(['env']), '{url}') }), ebBtn)];
-  else env = envRows(f, P.concat(['env']), { tpl: true, seed: '{url}', empty: xenv ? 'Empty: it takes the env of externals.jsonc › ' + src + '.' : 'Sets no variable yet: sfk check wants at least one.', after: ebBtn });
+  else env = envRows(f, P.concat(['env']), { tpl: true, seed: '{url}', empty: xenv ? 'Empty: it takes the env of externals.jsonc › ' + src + '.' : 'Sets no variable yet: the check wants at least one.', after: ebBtn });
   return el('div', { className: 'dep', 'data-pre': pre(f, P) },
     el('div', { className: 'row' }, el('span', { className: 'mono depname', textContent: k }),
       el('span', { className: 'lbl' }, 'from ', isSvc ? link(src, 'svc:' + src, 'Service ' + src, 'other') : isObj(X) ? link(src, 'ext:' + src, 'External ' + src, 'other') : el('span', { className: 'mono', textContent: 'its own switch' })),
@@ -750,10 +750,10 @@ function formExternal(x) {
   const envCards = keys(X).filter((e) => e !== eb).map((e) => {
     const v = isObj(X[e]) ? X[e] : {}, h = hostOf(v.url), cn = extCheckName(x, e, v);
     return el('section', { className: 'card' },
-      el('header', {}, el('h3', { textContent: e }), el('span', { className: 'lbl', textContent: (h ? 'host ' + h : 'no url') + (cn ? ' · sfk ext ' + cn : '') }), el('span', { className: 'grow' }),
+      el('header', {}, el('h3', { textContent: e }), el('span', { className: 'lbl', textContent: (h ? 'host ' + h : 'no url') + (cn ? ' · ' + cn : '') }), el('span', { className: 'grow' }),
         el('button', { type: 'button', id: 'env-rn-' + enc(e), className: 'sfa-btn sfa-btn--small sfa-btn--icon sfa-btn--ghost', 'aria-label': 'Rename environment ' + e, innerHTML: ICON.edit, onclick: () => renameEntry('env', e, x) }),
         el('button', { type: 'button', className: 'sfa-btn sfa-btn--small sfa-btn--icon sfa-btn--ghost', 'aria-label': 'Remove environment ' + e, innerHTML: ICON.trash, onclick: () => removeEntry('env', e, x, [x, e]) })),
-      el('div', { className: 'cbody' }, isObj(X[e]) ? envRows(f, [x, e], { empty: 'No variable: sfk check wants at least one.', foot: 'Consumers read each variable as {name}; apiKey is {secret:<name>}; health is the path sfk doctor checks.' }) : el('p', { className: 'none', textContent: 'Not an object: edit it in JSONC.' })));
+      el('div', { className: 'cbody' }, isObj(X[e]) ? envRows(f, [x, e], { empty: 'No variable: the check wants at least one.', foot: 'Consumers read each variable as {name}; apiKey is {secret:<name>}; health is the path Doctor checks.' }) : el('p', { className: 'none', textContent: 'Not an object: edit it in JSONC.' })));
   });
   return [envCards.length ? envCards : el('p', { className: 'empty', textContent: 'No environment yet.' }),
     el('div', { className: 'row' }, el('button', { type: 'button', id: 'add-env', className: 'sfa-btn sfa-btn--small', textContent: '+ Add environment', onclick: () => addEntry('env', x) })),
@@ -775,10 +775,10 @@ function chkRow(r) {
 function checkCard(x) {
   const list = checkList(x), c = extChk[x];
   return el('section', { className: 'card' },
-    el('header', {}, el('h3', { textContent: 'Check' }), el('span', { className: 'lbl', textContent: 'Asks each environment now, as sfk doctor does. It reads the saved file.' })),
+    el('header', {}, el('h3', { textContent: 'Check' }), el('span', { className: 'lbl', textContent: 'Asks each environment now, as Doctor does. It reads the saved file.' })),
     el('div', { className: 'cbody' },
       el('div', { className: 'row' }, el('button', { type: 'button', id: 'ext-check', className: 'sfa-btn', textContent: c && c.busy ? 'Checking…' : 'Check', disabled: !list.length || !!(c && c.busy), onclick: () => runExtCheck(x) }),
-        list.length ? list.map((r) => cli('sfk doctor --ext ' + r.n)) : el('span', { className: 'small', textContent: 'No saved environment with an http url or a connection string: nothing to check.' })),
+        list.length ? null : el('span', { className: 'small', textContent: 'No saved environment with an http url or a connection string: nothing to check.' })),
       el('div', { id: 'ext-chk', className: 'chkrows', role: 'status' }, c && c.rows ? [c.rows.map(chkRow), el('p', { className: 'small', textContent: 'Checked at ' + clock(c.at) + '.' })] : null)),
     el('p', { className: 'cfoot' }, 'Its health and keys are also on ', el('a', { href: go('/systems'), textContent: 'Systems' }), '.'));
 }
@@ -790,7 +790,7 @@ async function runExtCheck(x) {
   const rows = await Promise.all(list.map(async (r) => {
     try {
       const c = arr((await sfk(['doctor', '--ext', r.n].concat(stackName ? ['--stack', stackName] : []))).checks)[0];
-      return Object.assign({}, r, c ? { status: String(c.status), detail: String(c.detail || '') } : { status: 'fail', detail: 'sfk doctor gave no row.' });
+      return Object.assign({}, r, c ? { status: String(c.status), detail: String(c.detail || '') } : { status: 'fail', detail: 'Doctor gave no result.' });
     } catch (e) { return Object.assign({}, r, { status: 'fail', detail: e.message }); }
   }));
   extChk[x] = { rows, at: new Date() };
@@ -819,7 +819,7 @@ function secUsers(sec, n, R) {
   return dedupe(out);
 }
 function formSecret(e) {
-  const sec = e.sec, n = e.n, cs = sec === 'ConnectionStrings', ref = sec + ':' + n, csFlag = cs ? ' --cs' : '';
+  const sec = e.sec, n = e.n, cs = sec === 'ConnectionStrings', ref = sec + ':' + n;
   const R = scanRefs(docs()), st = secStatus(n, sec, names, R), users = secUsers(sec, n, R), ok = /^[A-Za-z0-9_.-]{1,128}$/.test(n);
   const say = el('p', { id: 'sec-say', className: 'small', role: 'status' });
   const copy = el('button', { type: 'button', className: 'sfa-btn', textContent: 'Copy', disabled: st === 'missing' });
@@ -830,7 +830,7 @@ function formSecret(e) {
   const form = el('form', { className: 'pw', id: 'pw-panel' },
     el('div', { className: 'sfa-field sfa-field--mono' }, el('label', { className: 'sfa-field__label', for: 'pw' }, 'New value for ', el('span', { className: 'mono', textContent: n })), pw),
     el('div', { className: 'row' }, save, el('button', { type: 'button', className: 'sfa-btn', textContent: 'Cancel', onclick: () => { replaceOpen = false; renderForm(); if ($('set-btn')) $('set-btn').focus(); } }),
-      el('span', { className: 'small' }, 'Write-only: ', code('sfk config secret ' + n + csFlag), ' reads it over stdin into secrets.jsonc. It is not shown back and not kept by this page.')));
+      el('span', { className: 'small', textContent: 'Write-only: it goes into secrets.jsonc, and is not shown back or kept by this page.' })));
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (!pw.value) return;
@@ -849,19 +849,18 @@ function formSecret(e) {
       el('div', { className: 'row' }, el('span', { className: 'sfa-tag sfa-tag--' + (st === 'set' ? 'done' : st === 'missing' ? 'fail' : 'other'), textContent: st }),
         el('span', { className: 'meta', textContent: st === 'missing' ? 'referenced, but not in secrets.jsonc' : st === 'unused' ? 'in secrets.jsonc, nothing references it' : 'in secrets.jsonc' })),
       el('div', { className: 'sfa-banner sfa-banner--note sfa-banner--compact' }, el('span', { innerHTML: ICON.lock, style: 'display: contents' }), el('p', { textContent: 'The value is never sent to this page.' })),
-      ok ? null : el('div', { className: 'sfa-banner sfa-banner--warn' }, el('p', { textContent: 'This name has a character other than letters, digits and _ . - so sfk config secret can’t set it. Rename the reference.' })),
+      ok ? null : el('div', { className: 'sfa-banner sfa-banner--warn' }, el('p', { textContent: 'This name has a character other than letters, digits and _ . - so stackfork can’t set it. Rename the reference.' })),
       el('div', { className: 'secacts' },
-        el('div', {}, copy, cli('sfk ext ' + (cs ? n : 'Secrets:' + n) + ' --copy')),
+        el('div', {}, copy),
         el('div', {}, el('button', { type: 'button', id: 'set-btn', className: 'sfa-btn', disabled: !ok, 'aria-expanded': String(replaceOpen), 'aria-controls': 'pw-panel', textContent: st === 'missing' ? 'Set…' : 'Replace…',
-          onclick: () => { replaceOpen = !replaceOpen; secSay = null; renderForm(); if (replaceOpen && $('pw')) $('pw').focus(); } }), cli('sfk config secret ' + n + csFlag)),
+          onclick: () => { replaceOpen = !replaceOpen; secSay = null; renderForm(); if (replaceOpen && $('pw')) $('pw').focus(); } })),
         el('div', {}, el('button', { type: 'button', className: 'sfa-btn sfa-btn--danger', textContent: 'Remove', disabled: !ok || st === 'missing' || users.length > 0, onclick: () => removeSecret(sec, n, say) }),
-          cli('sfk config secret ' + n + csFlag + ' --remove'),
           el('span', { className: 'small', textContent: st === 'missing' ? 'Not in the file.' : users.length ? 'Used by ' + users.length + ': remove those references first.' : 'Nothing uses it.' }))),
       replaceOpen && ok ? form : null,
       secSay ? el('div', { className: 'sfa-banner sfa-banner--ok sfa-banner--compact' }, el('p', { textContent: secSay.text })) : null,
       say)),
     usedCard(users, 'No service or external references it. Safe to remove.'),
-    el('p', { className: 'small' }, 'secrets.jsonc is read-denied inside workspaces, so a Claude session there can’t open it. This page gets only the names; Copy runs ', code('sfk ext ' + (cs ? '<name>' : 'Secrets:<name>') + ' --copy'), ' and the value goes to the clipboard.')];
+    el('p', { className: 'small' }, 'secrets.jsonc is read-denied inside workspaces, so a Claude session there can’t open it. This page gets only the names; Copy puts the value on the clipboard.')];
 }
 async function sfkIn(argv, stdin) {
   const r = await api('/api/sfk', { argv, stdin, stack: STACK || undefined });
@@ -871,7 +870,7 @@ async function sfkIn(argv, stdin) {
 }
 async function removeSecret(sec, n, say) {
   const cs = sec === 'ConnectionStrings', ref = sec + ':' + n;
-  if (!(await confirmDialog('Remove ' + ref + '?', 'secrets.jsonc', 'The value goes from secrets.jsonc; a copy stays in the hub’s backups.', 'sfk config secret ' + n + (cs ? ' --cs' : '') + ' --remove', 'Remove', true))) return;
+  if (!(await confirmDialog('Remove ' + ref + '?', 'secrets.jsonc', 'The value goes from secrets.jsonc; a copy stays in the hub’s backups.', 'Remove', true))) return;
   try {
     await sfkIn(['config', 'secret', n].concat(cs ? ['--cs'] : [], ['--remove']), '');
     await loadNames();
@@ -885,7 +884,7 @@ async function removeSecret(sec, n, say) {
 // Stack
 function formRepos() {
   const f = 'stack.jsonc', rs = arr(D(f).repos);
-  return card('Repos', rs.length, 'A workspace gets a worktree of each, detached at origin/<base>. Copy files come from main; setup runs once on sfk new.',
+  return card('Repos', rs.length, 'A workspace gets a worktree of each, detached at origin/<base>. Copy files come from main; setup runs once when a workspace is created.',
     rs.length ? el('div', { className: 'wrapx' }, el('table', { className: 'list repos' },
       el('thead', {}, el('tr', {}, el('th', { textContent: 'Folder' }), el('th', { textContent: 'Base branch' }), el('th', { textContent: 'Copy files' }), el('th', { textContent: 'Setup' }), el('th', {}, el('span', { className: 'vh', textContent: 'Actions' })))),
       el('tbody', {}, rs.map((r, i) => {
@@ -903,8 +902,8 @@ function formRepos() {
 }
 function formWorkspace() {
   const f = 'stack.jsonc';
-  return card('Workspace', null, 'How sfk new names a workspace.', el('div', { className: 'grid' },
-      field(f, ['workspace', 'idPattern'], 'idPattern · a regex sfk new checks', { ph: '^[a-z0-9][a-z0-9-]*$' }),
+  return card('Workspace', null, 'How a new workspace is named.', el('div', { className: 'grid' },
+      field(f, ['workspace', 'idPattern'], 'idPattern · a regex every new id must match', { ph: '^[a-z0-9][a-z0-9-]*$' }),
       field(f, ['workspace', 'idMax'], 'idMax · longest id', { num: true, conv: numOr, ph: '24' })),
     el('p', { className: 'cfoot' }, 'The port pool and the open commands are per machine, in ', el('a', { href: go('/settings'), textContent: 'Settings' }), '.'));
 }
@@ -916,7 +915,7 @@ function whenHint(w) {
 }
 function formHooks() {
   const f = 'stack.jsonc', hs = arr(D(f).hooks);
-  return [card('Hooks', hs.length, 'Commands sfk runs for a workspace when a service with that uses entry is on that target.',
+  return [card('Hooks', hs.length, 'Commands stackfork runs for a workspace when a service with that uses entry is on that target.',
       hs.length ? hs.map((h, i) => el('div', { className: 'dep', 'data-pre': pre(f, ['hooks', i]) },
         el('div', { className: 'row' }, el('span', { className: 'lbl', textContent: 'Hook ' + (i + 1) }), el('span', { className: 'grow' }),
           el('button', { type: 'button', className: 'sfa-btn sfa-btn--small sfa-btn--icon sfa-btn--ghost', 'aria-label': 'Remove hook ' + (i + 1), innerHTML: ICON.trash,
@@ -924,14 +923,14 @@ function formHooks() {
         el('div', { className: 'grid0' },
           field(f, ['hooks', i, 'when'], 'when', { hint: whenHint(isObj(h) && h.when) }),
           field(f, ['hooks', i, 'up'], 'up · before a matching service starts', { full: true }),
-          field(f, ['hooks', i, 'rm'], 'rm · on sfk rm', { full: true, ph: 'nothing' }))))
+          field(f, ['hooks', i, 'rm'], 'rm · on Remove', { full: true, ph: 'nothing' }))))
         : el('p', { className: 'cbody none', textContent: 'No hook yet.' }),
       el('div', { className: 'cfoot row' }, el('button', { type: 'button', id: 'add-hook', className: 'sfa-btn sfa-btn--small', textContent: '+ Add hook',
         onclick: () => { const i = hs.length; put(f, ['hooks', i], { when: '', up: '' }); renderForm(); focusId(fid(f, ['hooks', i, 'when'])); } }),
         el('span', { textContent: 'Tokens: {cfg:<path>} {workspace} {-workspace} {-ws}. A failed up hook is a warning; the service starts anyway.' }))),
-    card('Removing a workspace', null, 'What sfk rm does with files in the workspace. Globs * and ? work; one per line.', el('div', { className: 'grid' },
+    card('Removing a workspace', null, 'What Remove does with files in the workspace. Globs * and ? work; one per line.', el('div', { className: 'grid' },
       field(f, ['rm', 'disposable'], 'rm.disposable · deleted without asking', { area: true, ph: 'nothing' }),
-      field(f, ['rm', 'archive'], 'rm.archive · kept before sfk rm', { area: true, ph: 'nothing' })))];
+      field(f, ['rm', 'archive'], 'rm.archive · kept before Remove', { area: true, ph: 'nothing' })))];
 }
 
 // Personal
@@ -954,7 +953,7 @@ function formOverrides() {
         (v) => put(f, ['Services', n, 'uses', k], v === '' ? undefined : { default: v }));
     }).filter(Boolean);
     return el('section', { className: 'card' }, el('header', {}, el('h3', {}, link(n, 'svc:' + n, 'Service ' + n, 'other')),
-        el('span', { className: 'lbl', textContent: s ? 'On top of services.jsonc › ' + n : 'Not in services.jsonc: sfk check flags it.' }), el('span', { className: 'grow' }),
+        el('span', { className: 'lbl', textContent: s ? 'On top of services.jsonc › ' + n : 'Not in services.jsonc: the check flags it.' }), el('span', { className: 'grow' }),
         el('button', { type: 'button', className: 'sfa-btn sfa-btn--small', textContent: 'Remove override', onclick: () => { put(f, ['Services', n], undefined); renderForm(); } })),
       el('div', { className: 'cbody' }, envRows(f, ['Services', n, 'env'], { tpl: true }), sels.length ? el('div', { className: 'grid0' }, sels) : null));
   });
@@ -983,11 +982,11 @@ function banners(d) {
 }
 function effects() {
   return el('div', { className: 'cbody sfa-effects' },
-    running.length ? [el('p', { className: 'sfa-effects__hint', textContent: 'Running workspaces keep their snapshot until sfk up <id> takes a new one:' }),
-      el('ol', { className: 'sfa-effects__list' }, running.map((r) => el('li', { className: 'sfa-effects__row' }, el('span', { className: 'sfa-effects__kind sfa-effects__kind--sfk', textContent: 'sfk' }),
-        el('span', { className: 'sfa-effects__body' }, el('span', { className: 'sfa-effects__text' }, el('a', { className: 'mono', href: go('/ws/' + encodeURIComponent(r.id)), textContent: r.id })), el('span', { className: 'sfa-effects__cmd', textContent: 'sfk up ' + r.id })))))]
+    running.length ? [el('p', { className: 'sfa-effects__hint', textContent: 'Running workspaces keep their snapshot until their next Up:' }),
+      el('ol', { className: 'sfa-effects__list' }, running.map((r) => el('li', { className: 'sfa-effects__row' }, el('span', { className: 'sfa-effects__kind sfa-effects__kind--sfk', textContent: 'running' }),
+        el('span', { className: 'sfa-effects__body' }, el('span', { className: 'sfa-effects__text' }, el('a', { className: 'mono', href: go('/ws/' + encodeURIComponent(r.id)), textContent: r.id }))))))]
       : el('p', { className: 'sfa-effects__nothing', textContent: 'No running workspace is affected.' }),
-    el('p', { className: 'sfa-effects__foot' }, 'main picks it up on its next ', code('sfk up'), '.'));
+    el('p', { className: 'sfa-effects__foot', textContent: 'main picks it up on its next Up.' }));
 }
 function setBusy(b, label) { busy = b; $('save').textContent = label || 'Save…'; renderSub(); }
 async function editCall(f, ops, hash, dry) {
@@ -1015,7 +1014,7 @@ function renderPreview() {
   const write = el('button', { type: 'button', className: 'sfa-btn sfa-btn--primary', textContent: 'Write ' + (preview.length === 1 ? preview[0].f : preview.length + ' files'), disabled: bad, onclick: () => writeAll(write) });
   fill(box, el('header', {}, el('h3', { textContent: 'Change preview' }), el('span', { className: 'lbl', textContent: 'Edited in place: comments and formatting stay. Each file is checked in a copy of the stack folder.' })),
     preview.map((p) => el('div', { className: 'cbody' },
-      el('div', { className: 'row' }, el('strong', { className: 'mono', textContent: p.f }), el('span', { className: 'grow' }), cli('sfk config edit ' + p.f + ' --expect ' + p.hash + ' --dry-run')),
+      el('div', { className: 'row' }, el('strong', { className: 'mono', textContent: p.f }), el('span', { className: 'grow' })),
       p.end.type === 'error' ? el('div', { className: 'sfa-banner sfa-banner--fail' }, el('p', { textContent: p.end.code === 'changed' ? p.f + ' changed on disk since this page read it. Revert reads it again; your edits here go.' : p.end.message }))
         : [p.end.data.diff.trim() ? diffLines(p.end.data.diff) : el('p', { className: 'sfa-effects__nothing', textContent: 'The text stays the same.' }), banners(p.end.data)])),
     effects(),
@@ -1041,14 +1040,14 @@ async function writeAll(btn) {
 }
 async function savedToast(files, failed) {
   const head = 'Saved ' + files.join(', ') + (failed ? '; ' + failed + ' was not written' : '');
-  const t = { text: head + '. sfk check is running…' };
+  const t = { text: head + '. Checking…' };
   toast = t;
   renderToast();
   await Promise.all([checkLine(), loadLs()]);
   if (toast !== t) return;
-  t.text = head + (chk ? ' · sfk check: ' + plural(arr(chk.errors).length, 'error') + ', ' + plural(arr(chk.warnings).length, 'warning') : '')
-    + '. main picks it up on its next sfk up' + (running.length ? '; running workspaces keep their snapshot until' : '.');
-  t.cmds = running.map((r) => 'sfk up ' + r.id);
+  t.text = head + (chk ? ' · check: ' + plural(arr(chk.errors).length, 'error') + ', ' + plural(arr(chk.warnings).length, 'warning') : '')
+    + '. main picks it up on its next Up' + (running.length ? '; running workspaces keep their snapshot until their next Up:' : '.');
+  t.cmds = running.map((r) => r.id);
   renderToast();
 }
 
@@ -1072,15 +1071,14 @@ function renderText() {
     fill(box, card('secrets.jsonc', null, null, el('div', { className: 'cbody' }, el('p', { textContent: 'secrets.jsonc is read-denied inside workspaces, and this page gets only its names. Edit it in your editor, or set one value from the Form view.' }))));
     return;
   }
-  if (!x || x.err) { fill(box, el('div', { className: 'sfa-banner sfa-banner--fail' }, el('strong', { textContent: 'sfk config get ' + f + ' failed.' }), el('p', { textContent: x ? x.err : 'Not read yet.' }))); return; }
+  if (!x || x.err) { fill(box, el('div', { className: 'sfa-banner sfa-banner--fail' }, el('strong', { textContent: "Couldn't read " + f + '.' }), el('p', { textContent: x ? x.err : 'Not read yet.' }))); return; }
   const old = $('text'), kept = old && old.getAttribute('aria-label') === f ? old.value : null, body = kept ?? (x.text || '');
   const ta = el('textarea', { id: 'text', className: 'editor', spellcheck: false, value: body, 'aria-label': f });
   ta.addEventListener('input', () => { if (textPreview) dropPreview(); renderSub(); });
   fill(box, el('section', { className: 'card' },
     el('header', {}, el('h3', { className: 'mono', textContent: f }), el('span', { className: 'lbl mono', textContent: tilde(x.path) }), el('span', { className: 'grow' }), el('span', { className: 'lbl mono', textContent: x.text === null ? 'no file yet' : 'hash ' + x.hash })),
     x.parseError ? el('div', { className: 'cbody' }, el('div', { className: 'sfa-banner sfa-banner--fail' }, el('strong', { textContent: 'The Form view can’t show this file.' }), el('p', { textContent: short(x.parseError) }))) : null,
-    el('div', { className: 'cbody' }, ta, el('p', { className: 'small' }, 'Save checks the new text in a copy of the stack folder first; only a clean check replaces the file, and the old text goes to ', code(tilde(HUB) + '/backups'), '. Same as ',
-      code('sfk config write ' + f + ' --expect ' + x.hash), '. A workspace picks the change up on its next sfk up.'))));
+    el('div', { className: 'cbody' }, ta, el('p', { className: 'small' }, 'Save checks the new text in a copy of the stack folder first; only a clean check replaces the file, and the old text goes to ', code(tilde(HUB) + '/backups'), '. A workspace picks the change up on its next Up.'))));
   const e = cur(), p = e && e.file === f ? e.pre[0] : null;
   const k = p ? '"' + p[p.length - 1] + '"' : null;
   let at = -1;
@@ -1102,7 +1100,7 @@ function renderTextPreview() {
   if (!p) return;
   box.hidden = false;
   const end = p.r ? resultOf(p.r) : { type: 'error', message: p.error };
-  const head = el('header', {}, el('h3', { textContent: 'Change preview' }), el('span', { className: 'grow' }), cli('sfk config write ' + p.f + ' --expect ' + p.hash + ' --dry-run'));
+  const head = el('header', {}, el('h3', { textContent: 'Change preview' }), el('span', { className: 'grow' }));
   const close = el('button', { type: 'button', className: 'sfa-btn', textContent: 'Keep editing', onclick: () => { dropPreview(); renderSub(); if ($('text')) $('text').focus({ preventScroll: true }); } });
   if (end.type === 'error') {
     fill(box, head, el('div', { className: 'cbody' }, el('div', { className: 'sfa-banner sfa-banner--fail' }, el('p', { textContent: end.code === 'changed' ? p.f + ' changed since you opened it. Revert loses your edits; copy them first if you need them.' : end.message }))),

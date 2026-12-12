@@ -131,15 +131,15 @@ ${basesCss}
         <dl class="facts">
           <div><dt>Branch</dt><dd>none, detached</dd><dd>each repo starts detached; make a branch before the first edit</dd></div>
           <div><dt>Ports</dt><dd id="f-ports">…</dd><dd id="f-ports-note">the first free window</dd></div>
-          <div><dt>Folder</dt><dd id="f-folder">…</dd><dd>removed with sfk rm; branches stay</dd></div>
+          <div><dt>Folder</dt><dd id="f-folder">…</dd><dd>removed with the workspace; branches stay</dd></div>
         </dl>
         <p class="small">The stack's hooks can give it namespaces of its own when it starts, such as a redis, a RabbitMQ vhost or a Service Bus prefix.</p>
       </section>
       <section>
         <div class="row"><h2>Repos</h2><span class="meta" id="repos-count"></span></div>
         <div id="bases"><p class="small">Reading the stack's repos…</p></div>
-        <p class="small">Each worktree starts detached at <code>origin/&lt;base&gt;</code>, fetched first; the base comes from <code>stack.jsonc</code>. Type any remote branch to start a repo there instead; it becomes <code>--base &lt;Folder&gt;=&lt;branch&gt;</code>.</p>
-        <p class="small" id="bases-note" hidden>sfk stacks does not give the repos' copy files and setup commands; they are in <code>stack.jsonc</code>.</p>
+        <p class="small">Each worktree starts detached at <code>origin/&lt;base&gt;</code>, fetched first; the base comes from <code>stack.jsonc</code>. Type any remote branch to start a repo there instead.</p>
+        <p class="small" id="bases-note" hidden>The repos' copy files and setup commands don't show here; they are in <code>stack.jsonc</code>.</p>
       </section>
       <section id="targets" role="group" aria-labelledby="targets-h" hidden>
         <h2 id="targets-h"><button type="button" class="sfa-disclosure" id="targets-btn" aria-expanded="false" aria-controls="targets-body"><svg class="sfa-disclosure__caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="sfa-disclosure__title">Targets</span><span class="sfa-disclosure__summary" id="targets-sum"></span></button></h2>
@@ -151,14 +151,13 @@ ${basesCss}
       <section>
         <fieldset>
           <legend><h2>Options</h2></legend>
-          <label class="sfa-check"><input type="checkbox" id="opt-up" checked><span class="sfa-check__label"><span>Start the stack after creating</span><code class="sfa-cli">sfk up</code></span></label>
-          <label class="sfa-check" id="opt-open-row" hidden><input type="checkbox" id="opt-open"><span class="sfa-check__label"><span id="opt-open-text"></span><code class="sfa-cli" id="opt-open-cli"></code></span></label>
+          <label class="sfa-check"><input type="checkbox" id="opt-up" checked><span class="sfa-check__label"><span>Start the stack after creating</span></span></label>
+          <label class="sfa-check" id="opt-open-row" hidden><input type="checkbox" id="opt-open"><span class="sfa-check__label"><span id="opt-open-text"></span></span></label>
         </fieldset>
       </section>
       <section class="sfa-effects" aria-labelledby="runs-h">
-        <div class="sfa-effects__head"><h3 class="sfa-effects__title" id="runs-h">What will run</h3><span class="sfa-effects__hint">one after another; a failed sfk new rolls itself back</span></div>
+        <div class="sfa-effects__head"><h3 class="sfa-effects__title" id="runs-h">What will run</h3><span class="sfa-effects__hint">one after another; if creating fails, it rolls itself back</span></div>
         <ol class="sfa-effects__list" id="runs"></ol>
-        <p class="sfa-effects__foot" id="runs-foot" hidden></p>
       </section>
       <div class="foot">
         <span class="err" id="msg" role="status"></span>
@@ -244,11 +243,11 @@ function folderOf(id) { return ROOT ? tilde(ROOT) + '/.workspaces/' + id : null;
 function plan() {
   const id = $('ws-id').value.trim(), at = id || '<id>', mv = moved(REPOS, over, bad);
   const where = (folderOf(at) ? ' in ' + folderOf(at) : '') + (mv.length ? '; ' + mv.map((r) => r.folder + ' at origin/' + over[r.folder]).join(', ') + ', the others at their base on origin' : ', each at its base on origin');
-  const runs = made === id && !BUSY ? [] : [['sfk', ['new', at].concat(baseArgs(REPOS, over, bad)), 'Worktrees of every repo' + where + ', and the first free port window']];
+  const runs = made === id && !BUSY ? [] : [['create', ['new', at].concat(baseArgs(REPOS, over, bad)), 'Worktrees of every repo' + where + ', and the first free port window']];
   const ta = targetArgs();
-  if (ta.length) runs.push(['sfk', ['targets', at].concat(ta), 'Sets ' + plural(ta.length, 'target') + ' before the first start']);
-  if ($('opt-up').checked) runs.push(['sfk', ['up', at], 'Starts the stack on the workspace’s ports']);
-  if (OPEN.length && $('opt-open').checked) runs.push(['sfk', ['open', at].concat(OPEN.map((o) => o.flag)), 'Opens ' + OPEN.map((o) => o.name).join(' and ') + ' in the workspace']);
+  if (ta.length) runs.push(['targets', ['targets', at].concat(ta), 'Sets ' + plural(ta.length, 'target') + ' before the first start']);
+  if ($('opt-up').checked) runs.push(['start', ['up', at], 'Starts the stack on the workspace’s ports']);
+  if (OPEN.length && $('opt-open').checked) runs.push(['open', ['open', at].concat(OPEN.map((o) => o.flag)), 'Opens ' + OPEN.map((o) => o.name).join(' and ') + ' in the workspace']);
   return { id, runs };
 }
 function check() {
@@ -270,13 +269,11 @@ function check() {
   $('repos-count').textContent = REPOS.length ? 'All ' + REPOS.length + ' get a worktree' + (mv ? ' · ' + plural(mv, 'base changed', 'bases changed') : '') : '';
   // Once the workspace exists, sfk up --dry-run tells what up does; before that, the up row says it in general.
   const fx = upFx && upFx.id === id ? upFx : null;
-  const row = (kind, text, cmd) => el('li', { className: 'sfa-effects__row' },
-    el('span', { className: 'sfa-effects__kind' + (kind === 'sfk' ? ' sfa-effects__kind--sfk' : ''), textContent: kind }),
-    el('span', { className: 'sfa-effects__body' }, el('span', { className: 'sfa-effects__text', textContent: text }), cmd ? el('code', { className: 'sfa-effects__cmd', textContent: cmd }) : null));
-  fill($('runs'), runs.map(([kind, argv, text]) => [row(kind, text, 'sfk ' + argv.join(' ')),
+  const row = (kind, text, main) => el('li', { className: 'sfa-effects__row' },
+    el('span', { className: 'sfa-effects__kind' + (main ? ' sfa-effects__kind--sfk' : ''), textContent: kind }),
+    el('span', { className: 'sfa-effects__body' }, el('span', { className: 'sfa-effects__text', textContent: text })));
+  fill($('runs'), runs.map(([kind, argv, text]) => [row(kind, text, true),
     argv[0] === 'up' && fx ? fx.effects.map((e) => row(e.step, short(e.text))) : null]));
-  $('runs-foot').hidden = !fx;
-  if (fx) fill($('runs-foot'), 'plan ', el('span', { className: 'sfa-effects__plan', textContent: fx.plan }), ' · from ', code('sfk up ' + id + ' --dry-run'), '; up runs with ', code('--expect ' + fx.plan));
   const badRepo = Object.keys(bad)[0];
   const reason = BUSY ? '' : !id ? 'Type a workspace id first.' : badId ? 'Fix the workspace id first.' : badRepo ? 'Fix the base branch of ' + badRepo + ' first.' : !runs.length ? 'Nothing left to run.' : '';
   $('reason').textContent = reason;
@@ -285,6 +282,7 @@ function check() {
 
 // The steps of a run, planned before it starts; the progress events of --json fill them in.
 let RUN = null, tick = null;
+const FAILED = { new: "Couldn't create the workspace", targets: "Couldn't set the targets", up: "Couldn't start it", open: "Couldn't open it" };
 function planSteps(runs) {
   const steps = [], mv = moved(REPOS, over, bad);
   const add = (c, key, name, detail) => steps.push({ cmd: c, key, name, detail, state: 'pending' });
@@ -349,17 +347,34 @@ function renderProgress() {
   }));
   $('p-log').hidden = !log.length;
   $('p-log').querySelector('pre').textContent = log.slice(-12).join(String.fromCharCode(10));
-  $('p-foot').textContent = 'Each step is a progress event of --json from the commands on the left.' + (RUN.end ? '' : ' The running command goes on if you leave this page; the ones after it start only while this page stays open.');
+  $('p-foot').textContent = RUN.end ? '' : 'The running step goes on if you leave this page; the ones after it start only while this page stays open.';
 }
 function endBanner(id, failed, upData) {
   if (failed) return el('div', { className: 'sfa-banner sfa-banner--fail' }, el('p', { textContent: failed + (made === id ? ' The workspace stays.' : '') }));
   const ports = madeData && madeData.portStart ? 'ports ' + madeData.portStart + '-' + madeData.portEnd : 'its ports';
   return el('div', { className: 'sfa-banner sfa-banner--ok' },
-    el('p', {}, upData ? id + ' is up on ' + ports + '.' : [id + ' is created on ' + ports + '. Start it with ', code('sfk up ' + id), '.']),
+    el('p', { textContent: id + (upData ? ' is up on ' : ' is created on ') + ports + '.' }),
     el('div', { className: 'sfa-banner__actions' },
+      upData ? null : upBtn(id),
       el('a', { className: 'sfa-btn sfa-btn--small', href: go('/ws/' + encodeURIComponent(id)), textContent: 'Open workspace' }),
       upData && safeUrl(upData.dashboardUrl) ? ext(upData.dashboardUrl, 'Dashboard', 'sfa-btn sfa-btn--small') : null,
       upData ? (upData.apps || []).filter((a) => safeUrl(a.url)).map((a) => ext(a.url, a.service, 'sfa-btn sfa-btn--small')) : null));
+}
+// Up for a workspace created without it: the same dry run and --expect as the form's own up.
+function upBtn(id) {
+  const b = el('button', { type: 'button', className: 'sfa-btn sfa-btn--small sfa-btn--primary', textContent: 'Up' });
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    b.textContent = 'Starting…';
+    try {
+      const d = await sfk(['up', id, '--dry-run']);
+      if (d.blocked) throw new Error((d.problems || []).map((x) => x.text).join('; ') || 'it is blocked');
+      fill($('p-end'), endBanner(id, null, await job(['up', id, '--expect', d.plan])));
+    } catch (e) {
+      fill($('p-end'), endBanner(id, "Couldn't start " + id + ': ' + e.message));
+    }
+  });
+  return b;
 }
 $('form').addEventListener('input', check);
 $('form').addEventListener('change', check);
@@ -378,7 +393,7 @@ $('form').addEventListener('submit', async (e) => {
   tick = setInterval(renderProgress, 1000);
   let failed = null, upData = null;
   for (let c = 0; c < runs.length; c++) {
-    let argv = runs[c][1], name = 'sfk ' + argv.join(' ');
+    let argv = runs[c][1];
     const mine = () => RUN.steps.filter((s) => s.cmd === c);
     RUN.mark = Date.now();
     try {
@@ -408,7 +423,6 @@ $('form').addEventListener('submit', async (e) => {
           check();
           if (d.blocked) throw new Error('the dry run says up is blocked');
           argv = argv.concat('--expect', d.plan);
-          name = 'sfk ' + argv.join(' ');
         }
         const data = await job(argv, onLines);
         if (argv[0] === 'new') { made = id; madeData = data; }
@@ -419,7 +433,7 @@ $('form').addEventListener('submit', async (e) => {
         else if (s.state === 'pending') s.state = 'skipped';
       }
     } catch (x) {
-      failed = name + ': ' + x.message;
+      failed = FAILED[argv[0]] + ': ' + x.message;
       // sfk new rolls back before its error line, so an open rollback has finished.
       const open = mine().filter((s) => s.state === 'running');
       for (const s of open) if (s.name === 'rollback') { s.state = 'done'; s.t1 = Date.now(); } else s.state = 'fail';
@@ -443,13 +457,12 @@ READY.then(() => {
   $('opt-open-row').hidden = !OPEN.length;
   $('opt-open').checked = !!OPEN.length;
   $('opt-open-text').textContent = 'Open ' + OPEN.map((o) => o.name).join(' and ');
-  $('opt-open-cli').textContent = 'sfk open ' + OPEN.map((o) => o.flag).join(' ');
   const s = rule();
   if (s.idPattern) fill($('ws-id-hint'), 'Up to ' + s.idMax + ' characters. The pattern comes from the stack’s ', code('stack.jsonc'), ': ', el('code', { textContent: s.idPattern }), '.');
   if (stackName) $('what').textContent = 'Worktrees of the stack’s repos, a port window and a stack of its own. Stack ' + stackName + '.';
   REPOS = stackRepos(STACKS);
   $('bases-note').hidden = !REPOS.length || REPOS.some((r) => Array.isArray(r.copy) || Array.isArray(r.setup));
-  fill($('bases'), REPOS.length ? basesTable(REPOS, over, bad) : el('p', { className: 'small', textContent: 'sfk stacks names no repos for this stack.' }));
+  fill($('bases'), REPOS.length ? basesTable(REPOS, over, bad) : el('p', { className: 'small', textContent: 'The stack names no repos.' }));
   check();
   sfk(['ls']).then((rows) => {
     LS = rows;
@@ -458,7 +471,7 @@ READY.then(() => {
     ROOT = (main && main.root) || null;
     if (ROOT) fill($('what'), 'Worktrees of the repos in ', code(tilde(ROOT)), ', a port window and a stack of its own, under ', code(tilde(ROOT) + '/.workspaces/<id>'), '.' + (stackName ? ' Stack ' + stackName + '.' : ''));
     check();
-  }, (e) => tell($('msg'), 'sfk ls failed, so the page can’t tell which ids are taken: ' + e.message, true));
+  }, (e) => tell($('msg'), 'Couldn’t load the workspaces, so the page can’t tell which ids are taken: ' + e.message, true));
   if (moduleOn('targets')) sfk(['targets', 'main']).then((d) => {
     USES = (d.uses || []).filter((u) => u.targets.length > 1);
     $('targets').hidden = !USES.length;
@@ -466,7 +479,7 @@ READY.then(() => {
   }, (e) => {
     $('targets').hidden = false;
     $('targets-sum').textContent = 'could not read them; the defaults apply';
-    fill($('targets-list'), el('p', { className: 'err', textContent: 'sfk targets main failed: ' + e.message }));
+    fill($('targets-list'), el('p', { className: 'err', textContent: 'Couldn’t read the targets: ' + e.message }));
   });
 });
 check();
