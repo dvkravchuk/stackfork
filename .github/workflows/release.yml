@@ -78,7 +78,7 @@ jobs:
 
   docs:
     needs: release
-    if: ${{ !contains(github.ref_name, '-') }}
+    if: ${{ !contains(github.ref_name, '-') && !github.event.repository.private }}
     permissions:
       contents: read
       pages: write
