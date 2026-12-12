@@ -16,6 +16,9 @@ export default defineConfig({
 			editLink: { baseUrl: 'https://github.com/dvkravchuk/stackfork/edit/main/docs/' },
 			customCss: ['./src/styles/theme.css'],
 			head: [
+				{ tag: 'meta', attrs: { name: 'color-scheme', content: 'light dark' } },
+				{ tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/stackfork/favicon-32.png' } },
+				{ tag: 'link', attrs: { rel: 'apple-touch-icon', sizes: '180x180', href: '/stackfork/apple-touch-icon.png' } },
 				{ tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' } },
 				{ tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' } },
 				{
@@ -83,6 +86,7 @@ export default defineConfig({
 						{ label: 'Troubleshooting', slug: 'docs/help/troubleshooting' },
 						{ label: 'FAQ', slug: 'docs/help/faq' },
 						{ label: 'Comparison', slug: 'docs/help/comparison' },
+						{ label: 'Changelog', slug: 'docs/changelog' },
 					],
 				},
 			],

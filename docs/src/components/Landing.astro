@@ -31,51 +31,43 @@ const edges = [
 
 const features = [
 	{
-		cmd: 'sfk new',
 		title: 'Workspace manager',
 		text: 'One folder per task: a git worktree of every repo, its own copy of the stack, a VS Code workspace and a Claude Code session rooted in it.',
 	},
 	{
-		cmd: 'sfk targets',
 		title: 'Target manager',
 		text: 'This service local, the other five on dev. Switch each dependency between local, dev and stage; the choice survives restarts. Set env vars on a local service without touching its repo.',
 	},
 	{
-		cmd: 'externals.jsonc',
 		title: 'Environment manager',
 		text: 'Databases, brokers and deployed services are defined once in the stack, with their local, dev and stage variants. Each service picks one through its targets.',
 	},
 	{
-		cmd: 'sfk ext · sfk config secret',
 		title: 'Secret manager',
 		text: 'Secrets live in the stack’s secrets.jsonc, never in a product repo and never committed. The agent gets exactly one value when it needs it, or has it copied unprinted; it can’t read the file whole, and doctor never prints one.',
 	},
 	{
-		cmd: 'ports · hooks',
 		title: 'Resource manager',
 		text: 'Each workspace gets its own window of 100 ports and its own local resources, such as a Redis or a broker namespace, so parallel tasks never collide.',
 	},
 	{
-		cmd: 'sfk ls · sfk aspire',
 		title: 'Logs, traces, state',
 		text: 'State, health, console logs and traces of every service, one command away and kept short enough to fit the agent’s context.',
 	},
 	{
-		cmd: 'sfk doctor',
 		title: 'Doctor',
 		text: 'Checks the tools, the stack config and every external system: DNS, TCP and a real login to SQL Server, Postgres, RabbitMQ, Service Bus and Redis.',
 	},
 	{
-		cmd: 'skill · --json',
 		title: 'Agent-native',
-		text: 'Ships an agent skill: a Claude Code plugin first-class, and the same skill for Codex and other skill-aware agents. Every command speaks --json.',
+		text: 'Ships an agent skill: a Claude Code plugin with the band, and the same skill for Codex and other skill-aware agents. Every command speaks --json.',
 	},
 ];
 
 const uiShots = [
-	{ name: 'workspaces', h: 820, cap: 'Workspaces: every task’s state, apps, repos and branches.', alt: 'The Workspaces page of sfk ui: main stopped, 101-demo running with 4 of 4 services, its repos and buttons for Claude, Dashboard, Down and Remove.' },
-	{ name: 'config', h: 820, cap: 'Config: the stack files as a form, checked before they’re saved.', alt: 'The Config page of sfk ui: the api service of services.jsonc as a form, with its project, ports, health check and its dependencies quotes and log-level.' },
-	{ name: 'health', h: 760, cap: 'Health: modules, tools and every external system, from sfk doctor.', alt: 'The Health page of sfk ui: no problems, modules ready, and the tools git and dotnet with their versions.' },
+	{ name: 'workspaces', h: 820, cap: 'Workspaces: every task’s state, apps, repos and branches.', alt: 'The Workspaces page of the web UI: main stopped, 101-demo running with 4 of 4 services, its repos and buttons for Claude, Dashboard, Down and Remove.' },
+	{ name: 'config', h: 820, cap: 'Config: the stack files as a form, checked before they’re saved.', alt: 'The Config page of the web UI: the api service of services.jsonc as a form, with its project, ports, health check and its dependencies quotes and log-level.' },
+	{ name: 'health', h: 760, cap: 'Health: modules, tools and every external system.', alt: 'The Health page of the web UI: no problems, modules ready, and the tools git and dotnet with their versions.' },
 ];
 
 const madeFor = [
@@ -106,7 +98,7 @@ const madeFor = [
 		<div class="works">
 			<span class="works-label">Works with</span>
 			<ul>
-				<li class="first"><img src={`${base}/brands/claude.svg`} width="16" height="16" alt="" />Claude Code <small>first-class</small></li>
+				<li class="first"><img src={`${base}/brands/claude.svg`} width="16" height="16" alt="" />Claude Code</li>
 				{
 					otherAgents.map((a) => {
 						const i = agentIcons[a];
@@ -167,18 +159,39 @@ const madeFor = [
 		</ul>
 	</section>
 
+	<section class="block" aria-labelledby="cmp-title">
+		<p class="kicker">Compared with</p>
+		<h2 id="cmp-title" class="h2">Built on Aspire, next to the tools you already use.</h2>
+		<p class="sub">It solves one problem: a multi-repo system, run locally once per task, with an agent at the controls.</p>
+		<div class="cmp-wrap">
+			<table class="cmp">
+				<thead><tr><th></th><th class="us">stackfork</th><th>Plain Aspire</th><th>Docker Compose</th><th>Devcontainers</th></tr></thead>
+				<tbody>
+					<tr><th scope="row">Runs services as</th><td class="us">processes or containers</td><td>processes or containers</td><td>containers</td><td>one container</td></tr>
+					<tr><th scope="row">Several repos at once</th><td class="us">yes, one stack over many</td><td>by paths in code</td><td>by build contexts</td><td>usually one</td></tr>
+					<tr><th scope="row">A copy per task</th><td class="us">yes: worktrees, ports, stack</td><td>no</td><td>by hand</td><td>one per container</td></tr>
+					<tr><th scope="row">Port isolation</th><td class="us">automatic, per task</td><td>no</td><td>by hand</td><td>inside the container</td></tr>
+					<tr><th scope="row">One dependency local, rest on dev</th><td class="us">yes, switched live</td><td>code you write</td><td>edit env files</td><td>edit env files</td></tr>
+					<tr><th scope="row">Secrets</th><td class="us">one file outside the repos</td><td>user secrets</td><td><code>.env</code> files</td><td>env and mounts</td></tr>
+					<tr><th scope="row">Agent controls</th><td class="us">skill, guardrails, <code>--json</code></td><td>MCP for one AppHost</td><td>none</td><td>none</td></tr>
+					<tr><th scope="row">Docker</th><td class="us">only for containers</td><td>only for containers</td><td>required</td><td>required</td></tr>
+				</tbody>
+			</table>
+		</div>
+		<p class="cmp-more"><a href={`${base}/docs/help/comparison/`}>Tilt, Skaffold, worktree scripts and when to pick each →</a></p>
+	</section>
+
 	<section class="block" aria-labelledby="features-title">
 		<p class="kicker">Features</p>
-		<h2 id="features-title" class="h2">Everything the agent needs, as commands it runs itself.</h2>
+		<h2 id="features-title" class="h2">Everything the agent needs to run your stack itself.</h2>
 		<p class="sub">
-			stackfork ships a skill, so the agent picks the right command on its own: Claude Code loads it natively, and any
-			agent with a shell runs the same commands. Every command also speaks <code>--json</code>.
+			stackfork ships a skill, so the agent knows what to do on its own: Claude Code loads it natively, and any
+			agent with a shell can use it. Every command also speaks <code>--json</code> for your own scripts.
 		</p>
 		<div class="grid">
 			{
 				features.map((f) => (
 					<div class="card">
-						<span class="cmd">{f.cmd}</span>
 						<h3>{f.title}</h3>
 						<p>{f.text}</p>
 					</div>
@@ -210,11 +223,11 @@ const madeFor = [
 		<p class="kicker">Web UI</p>
 		<h2 id="ui-title" class="h2">What the agent sees, in your browser too.</h2>
 		<p class="sub">
-			<code>sfk ui</code> opens a local page on 127.0.0.1 over the same commands: workspaces, services and their targets,
-			the stack config as a form, and Doctor. Buttons show the <code>sfk</code> command they run.
+			<code>sfk ui</code> opens a local page on 127.0.0.1: workspaces, services and their targets,
+			the stack config as a form, and Doctor.
 		</p>
 		<figure class="shot ui-main">
-			<img class="lt" src={`${base}/ui/services-light.png`} width="1280" height="820" alt="The Services tab of workspace 101-demo in sfk ui: four services running and healthy, api selected, and its dependency quotes switched to dev in this workspace." decoding="async" />
+			<img class="lt" src={`${base}/ui/services-light.png`} width="1280" height="820" alt="The Services tab of workspace 101-demo in the web UI: four services running and healthy, api selected, and its dependency quotes switched to dev in this workspace." decoding="async" />
 			<img class="dk" src={`${base}/ui/services-dark.png`} width="1280" height="820" alt="" decoding="async" />
 			<figcaption>Services of a running workspace: health, URLs, and each dependency’s target one click away.</figcaption>
 		</figure>
@@ -259,7 +272,7 @@ const madeFor = [
   services.jsonc    <span class="c">services, dependencies, targets</span>
   externals.jsonc   <span class="c">databases, brokers, deployed services</span>
   secrets.jsonc     <span class="c">connection strings, keys (never committed)</span>
-<span class="c">        ↓  sfk up</span>
+<span class="c">        ↓  on each start</span>
 <span class="dir">AppHost</span>             <span class="c">generated, one per workspace</span></pre>
 	</section>
 
@@ -555,6 +568,53 @@ const madeFor = [
 		}
 	}
 
+	.cmp-wrap {
+		margin-top: 28px;
+		overflow-x: auto;
+		border: 1px solid var(--sf-line);
+		border-radius: 10px;
+	}
+	.cmp {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 14px;
+		line-height: 1.45;
+	}
+	.cmp th,
+	.cmp td {
+		padding: 11px 14px;
+		text-align: left;
+		vertical-align: top;
+		border-bottom: 1px solid var(--sf-line);
+		color: var(--sf-ink-2);
+	}
+	.cmp tbody tr:last-child th,
+	.cmp tbody tr:last-child td {
+		border-bottom: 0;
+	}
+	.cmp thead th {
+		font-weight: 600;
+		color: var(--sf-ink);
+		white-space: nowrap;
+	}
+	.cmp tbody th {
+		font-weight: 600;
+		color: var(--sf-ink);
+		min-width: 11em;
+	}
+	.cmp .us {
+		background: var(--sf-card);
+		color: var(--sf-ink);
+		font-weight: 600;
+	}
+	.cmp code {
+		font-size: 12.5px;
+	}
+	.cmp-more {
+		margin-top: 14px;
+		font-size: 15px;
+	}
+
 	.grid {
 		margin-top: 32px;
 		display: grid;
@@ -569,16 +629,6 @@ const madeFor = [
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-	}
-	.cmd {
-		align-self: flex-start;
-		font-family: var(--sl-font-mono);
-		font-size: 12px;
-		color: var(--sf-ink-2);
-		background: var(--sf-chip-bg);
-		border-radius: 4px;
-		padding: 2px 6px;
-		margin-bottom: 4px;
 	}
 	.card h3,
 	.for h3 {

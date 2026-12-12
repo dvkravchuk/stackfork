@@ -14,7 +14,7 @@
 forks it per task into isolated worktrees and ports, and hands the agent the controls: start and stop
 services, switch a dependency between local and dev, read logs and traces, check what's reachable.
 
-Works with **Claude Code** (first-class), Codex, GitHub Copilot, Cursor, Gemini CLI
+Works with **Claude Code**, Codex, GitHub Copilot, Cursor, Gemini CLI
 [and more](https://dvkravchuk.github.io/stackfork/docs/agents/).
 
 [![CI](https://github.com/dvkravchuk/stackfork/actions/workflows/ci.yml/badge.svg)](https://github.com/dvkravchuk/stackfork/actions/workflows/ci.yml)
@@ -22,7 +22,7 @@ Works with **Claude Code** (first-class), Codex, GitHub Copilot, Cursor, Gemini 
 ![macOS | Linux | Windows](https://img.shields.io/badge/os-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey)
 ![Built on Aspire](https://img.shields.io/badge/built%20on-Aspire-512bd4)
 
-[Docs](https://dvkravchuk.github.io/stackfork/) · [Why](#why) · [Features](#features) · [See it work](#see-it-work) · [Web UI](#web-ui) · [Quick start](#quick-start) · [Reference](REFERENCE.md)
+[Docs](https://dvkravchuk.github.io/stackfork/) · [Why](#why) · [Compared with](#compared-with) · [Features](#features) · [See it work](#see-it-work) · [Web UI](#web-ui) · [Quick start](#quick-start) · [Reference](REFERENCE.md)
 
 </div>
 
@@ -57,50 +57,68 @@ runs in, with direct access to the services, their logs and traces, and the swit
 - **Processes or containers**: run each service as a plain process or as a container, and mix both in one stack. Docker is needed only for the containers.
 - **Your own agentic SDLC**: a scriptable base (`--json` on every command) for the orchestrators you build on top.
 
+## Compared with
+
+stackfork builds on Aspire and sits next to the tools you may already use. It solves one problem: a multi-repo system,
+run locally once per task, with an agent at the controls.
+
+|  | stackfork | Plain Aspire | Docker Compose | Devcontainers |
+| --- | --- | --- | --- | --- |
+| **Runs services as** | **processes or containers** | processes or containers | containers | one container |
+| **Several repos at once** | **yes, one stack over many** | by paths in code | by build contexts | usually one |
+| **A copy per task** | **yes: worktrees, ports, stack** | no | by hand | one per container |
+| **Port isolation** | **automatic, per task** | no | by hand | inside the container |
+| **One dependency local, rest on dev** | **yes, switched live** | code you write | edit env files | edit env files |
+| **Secrets** | **one file outside the repos** | user secrets | `.env` files | env and mounts |
+| **Agent controls** | **skill, guardrails, `--json`** | MCP for one AppHost | none | none |
+| **Docker** | **only for containers** | only for containers | required | required |
+
+More, including Tilt, Skaffold and worktree scripts, and when to pick each: [Comparison](https://dvkravchuk.github.io/stackfork/docs/help/comparison/).
+
 ## Features
 
 | | |
 | --- | --- |
-| **Workspace manager** | `sfk new <task>` makes one folder per task: a git worktree of every repo in the stack, its own copy of the stack, a VS Code workspace and a Claude session rooted in it. One chat, many repos. |
+| **Workspace manager** | One folder per task: a git worktree of every repo in the stack, its own copy of the stack, a VS Code workspace and a Claude session rooted in it. One chat, many repos. |
 | **Target manager** | Point each dependency at `local`, `dev` or `stage`, per service, and keep the choice across restarts. Set env vars for a local service without touching its repo. |
 | **Environment manager** | Databases, brokers and deployed services are defined once in `externals.jsonc`, with their `local`, `dev` and `stage` variants; each service picks one through its targets. |
-| **Secret manager** | Secrets live in the stack's `secrets.jsonc`, never in a product repo and never committed (`personal.jsonc` holds your non-secret personal values). `sfk config secret <name>` sets one from stdin. `sfk ext` lists external systems without secrets; `sfk ext <name> --reveal` or `--copy` gives the agent exactly one value when it needs it. Inside a workspace the agent can't read `secrets.jsonc` whole, and `doctor` and `check` never print a secret. |
+| **Secret manager** | Secrets live in the stack's `secrets.jsonc`, never in a product repo and never committed (`personal.jsonc` holds your non-secret personal values). The agent sees external systems without their secrets and asks for exactly one value when it needs it. Inside a workspace it can't read `secrets.jsonc` whole, and Doctor never prints a secret. |
 | **Resource manager** | Each workspace gets its own port window, Redis and other local resources, so parallel tasks never collide. |
 | **Logs, traces, state** | Every service's state, health, console logs and traces are one command away for the agent, kept short enough to fit its context. |
-| **Doctor** | `sfk doctor` checks the tools, the stack config and every external system: DNS, TCP and a real login to SQL Server, Postgres, RabbitMQ, Service Bus and Redis. |
-| **Web UI** | `sfk ui` opens a local page over the same commands: workspaces, services and targets, the stack config as a form, and Doctor. |
+| **Doctor** | Checks the tools, the stack config and every external system: DNS, TCP and a real login to SQL Server, Postgres, RabbitMQ, Service Bus and Redis. |
+| **Web UI** | `sfk ui` opens a local page: workspaces, services and targets, the stack config as a form, and Doctor. |
 | **stackfork band** | A strip above the Claude Code prompt to create, open and switch workspaces without leaving the chat. |
-| **Agent-native** | Ships an agent skill, so the agent picks the right command on its own: a Claude Code plugin first-class, and the same skill for Codex and other skill-aware agents. Every command also speaks `--json`. |
+| **Agent-native** | Ships an agent skill, so the agent knows what to do on its own: a Claude Code plugin with the band, and the same skill for Codex and other skill-aware agents. Every command also speaks `--json`. |
 | **Stack from your repos** | Say "set up stackfork for these repos": the `stackfork-init` skill reads them (.NET, Node, Vite, Angular, Python, Rust and their config files), asks what the code can't tell and writes the stack's files. |
 
 ## See it work
 
-You talk to the agent; it runs `sfk` and you see the result in the web UI. Four moments from the sample stack:
+You talk to the agent and see the result in the web UI. Four moments from the sample stack:
 
-**"Start task 142 in a new workspace."** The agent runs `sfk new 142-quote-filter`:
+**"Start task 142 in a new workspace."**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/flow-new-workspace-dark.png">
-  <img src="docs/public/ui/flow-new-workspace-light.png" width="100%" alt="Workspace 142-quote-filter in sfk ui: stopped, ports 41300-41399, a detached worktree of api, quotes and web, with Up and Remove buttons.">
+  <img src="docs/public/ui/flow-new-workspace-light.png" width="100%" alt="Workspace 142-quote-filter in the web UI: stopped, ports 41300-41399, a detached worktree of api, quotes and web, with Up and Remove buttons.">
 </picture>
 
-**"Point api at the quotes service on dev."** The agent runs `sfk targets 101-demo api.quotes=dev`; only `api` restarts:
+**"Point api at the quotes service on dev."** Only `api` restarts:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/flow-points-at-dark.png">
-  <img src="docs/public/ui/flow-points-at-light.png" width="640" alt="The Points at panel of api in sfk ui: log-level on quiet, and quotes on dev, marked switched in 101-demo.">
+  <img src="docs/public/ui/flow-points-at-light.png" width="640" alt="The Points at panel of api in the web UI: log-level on quiet, and quotes on dev, marked switched in 101-demo.">
 </picture>
 
-**"The quote on the web page looks wrong. Find out why."** The agent runs `sfk ls 101-demo` and calls the api:
+**"The quote on the web page looks wrong. Find out why."**
 
 > **Agent:** `api` takes its quotes from dev, and dev answers `/quote` with an HTML page, not a quote. The local
-> `quotes` service answers correctly; switch back with `sfk targets 101-demo api.quotes=local`?
+> `quotes` service answers correctly; point `api` back at it?
 
-**"Is the dev quotes service reachable?"** The agent runs `sfk doctor --ext dev-quotes`: it answers 200, and its key stays hidden.
+**"Is the dev quotes service reachable?"** It answers 200, and its key stays hidden.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/flow-ext-dark.png">
-  <img src="docs/public/ui/flow-ext-light.png" width="300" alt="dev-quotes in sfk ui: https://example.com/ answers 200 on its health check; its API key is masked, and Copy puts it on the clipboard without showing it.">
+  <img src="docs/public/ui/flow-ext-light.png" width="300" alt="dev-quotes in the web UI: https://example.com/ answers 200 on its health check; its API key is masked, and Copy puts it on the clipboard without showing it.">
 </picture>
 
 <details>
@@ -114,12 +132,12 @@ a hook asks for a branch before the first edit, and `secrets.jsonc` can't be rea
 
 ## Web UI
 
-`sfk ui` opens a local page on 127.0.0.1 over the same `sfk` commands, and every button shows the command it runs.
+`sfk ui` opens a local page on 127.0.0.1 for what you'd rather do by hand.
 Switch a dependency's target, start and stop services, edit the stack as a form, see what Doctor found.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/services-dark.png">
-  <img src="docs/public/ui/services-light.png" width="100%" alt="The Services tab of workspace 101-demo in sfk ui: four services running and healthy, api selected, and its dependency quotes switched to dev in this workspace.">
+  <img src="docs/public/ui/services-light.png" width="100%" alt="The Services tab of workspace 101-demo in the web UI: four services running and healthy, api selected, and its dependency quotes switched to dev in this workspace.">
 </picture>
 
 <table>
@@ -142,7 +160,7 @@ Switch a dependency's target, start and stop services, edit the stack as a form,
 </table>
 
 <details>
-<summary>Health: modules, tools and external systems, from <code>sfk doctor</code></summary>
+<summary>Health: modules, tools and external systems</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/public/ui/health-dark.png">
