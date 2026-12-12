@@ -4,6 +4,10 @@ Every release of the `stackfork` npm package, the `Stackfork.Hosting` NuGet pack
 
 <!-- Add a line under ### Breaking changes, ### Added, ### Changed or ### Fixed. A breaking change says what the user has to do. -->
 
+### Fixed
+
+- The docs site shows the stackfork icon in Safari instead of a letter placeholder.
+
 ## 0.2.0 (2026-12-12)
 
 ### Added
