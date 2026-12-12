@@ -1,10 +1,8 @@
 name: Deploy docs
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'docs/**'
+  # Released with each stable version (release.yml); run it by hand for an urgent fix from main.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
