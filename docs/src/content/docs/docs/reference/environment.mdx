@@ -13,7 +13,7 @@ description: The STACKFORK_* variables sfk reads, and the ones it sets for hooks
 | `CLAUDE_CONFIG_DIR` | where `sfk stacks add` links skills (`$CLAUDE_CONFIG_DIR/skills`), instead of `~/.claude/skills` |
 | `ASPIRE_CONTAINER_RUNTIME` | Aspire's own: `podman` picks Podman over Docker |
 | `STACKFORK_MODE` | `cloud` or `local`: the [cloud session](/stackfork/docs/cloud/) mode, over `"mode"` in config.json and `CLAUDE_CODE_REMOTE` |
-| `CLAUDE_CODE_REMOTE` | `true` in Claude Code on the web: cloud mode, unless `STACKFORK_MODE` or config.json says otherwise |
+| `CLAUDE_CODE_REMOTE`, `CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE` | both set in Claude Code on the web: cloud mode, unless `STACKFORK_MODE` or config.json says otherwise |
 | `ConnectionStrings__<name>`, `Secrets__<name>`, `Personal__<key>`, `Services__<svc>__uses__<dep>__default` | in a cloud session, the values of secrets.jsonc and personal.jsonc, over those files |
 
 A workspace session's settings also carry `STACKFORK_HOME` when the shell that ran `sfk new` had it, so a session started outside that shell (Claude Desktop) still finds the registry.

@@ -19,20 +19,22 @@ export function mode(): Mode {
     set = opt(machine().mode);
   } catch {}
   if (set === 'cloud' || set === 'local') return { mode: set, source: 'config' };
-  if (process.env.CLAUDE_CODE_REMOTE === 'true') return { mode: 'cloud', source: 'CLAUDE_CODE_REMOTE' };
+  if (cloudSession()) return { mode: 'cloud', source: 'CLAUDE_CODE_REMOTE' };
   return { mode: 'local', source: 'default' };
 }
 
 export const isCloud = (): boolean => mode().mode === 'cloud';
 
-// The hooks trust only Claude Code's own environment: an agent can set STACKFORK_MODE in a command or write config.json,
-// but not this.
-export const cloudSession = (): boolean => process.env.CLAUDE_CODE_REMOTE === 'true';
+// A session in one of Claude Code's cloud environments: CLAUDE_CODE_REMOTE=true with the environment's type, which a
+// session on the user's own machine (Remote Control included) doesn't have, so local work never turns into cloud mode.
+// The hooks trust only this, Claude Code's own environment: an agent can set STACKFORK_MODE in a command or write
+// config.json, but not this.
+export const cloudSession = (): boolean => process.env.CLAUDE_CODE_REMOTE === 'true' && !!process.env.CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE;
 
 // cloud-<8 hex>: from the session id, so every start of one session has the same name; {workspace} in the stack's
 // templates and hooks becomes it, so parallel cloud sessions don't share queues or topics on a shared system.
 export function cloudName(): string {
-  const id = process.env.CLAUDE_CODE_REMOTE_SESSION_ID || envVar('SESSION') || os.hostname();
+  const id = process.env.CLAUDE_CODE_REMOTE_SESSION_ID || process.env.CLAUDE_CODE_SESSION_ID || envVar('SESSION') || os.hostname();
   return `cloud-${crypto.createHash('sha256').update(id).digest('hex').slice(0, 8)}`;
 }
 

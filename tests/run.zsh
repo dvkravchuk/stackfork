@@ -2802,7 +2802,7 @@ CW=$CH/.stackfork/cloud/sample.stack
 # CS as cwd, the cloud environment's variables, and HOME=$CH; X adds more.
 ch() {
   ( cd ${CC:-$CS} && exec env -i HOME=$CH PATH=$TPATH USER=$USER TMPDIR=$TMPDIR LANG=en_US.UTF-8 STACKFORK_TEST_LOG=$LOG STACKFORK_TEST_CTL=$CTL \
-      CLAUDE_CODE_REMOTE=true CLAUDE_CODE_REMOTE_SESSION_ID=session_test "${X[@]}" $BIN "$@" ) >$LOG/.out 2>$LOG/.err
+      CLAUDE_CODE_REMOTE=true CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE=cloud_default CLAUDE_CODE_REMOTE_SESSION_ID=session_test "${X[@]}" $BIN "$@" ) >$LOG/.out 2>$LOG/.err
   RC=$?
   OUT=$(<$LOG/.out) ERR=$(<$LOG/.err)
   X=() CC=
@@ -2810,6 +2810,9 @@ ch() {
 CLOUD_NAME=cloud-$(print -n session_test | shasum -a 256 | cut -c1-8)
 ch --version --json
 t "cloud: --version --json shows mode cloud from CLAUDE_CODE_REMOTE" '[[ $(jq -c "[.mode, .modeSource]" <<< $(data)) == "[\"cloud\",\"CLAUDE_CODE_REMOTE\"]" ]]'
+( cd $CS && env -i HOME=$CH PATH=$TPATH CLAUDE_CODE_REMOTE=true $BIN --version --json ) >$LOG/.out 2>&1
+OUT=$(<$LOG/.out)
+t "cloud: CLAUDE_CODE_REMOTE=true without a cloud environment type (Remote Control on a machine) stays local" '[[ $(jq -c "[.mode, .modeSource]" <<< $(data)) == "[\"local\",\"default\"]" ]]'
 X=(STACKFORK_MODE=local) ch --version --json
 t "cloud: STACKFORK_MODE=local wins" '[[ $(jq -c "[.mode, .modeSource]" <<< $(data)) == "[\"local\",\"STACKFORK_MODE\"]" ]]'
 for c in "new 101-x" "rm 101-x" "gc" "open" "sessions" "heal" "ui" "ls --follow" "doctor --follow" "config secret x"; do
@@ -2868,11 +2871,11 @@ t "cloud: inside a stack folder that stack is the one" '[[ $RC == 0 ]]'
 rm -rf $CS/Other.Stack
 for h in require-branch block-main-checkout; do
   print -r -- "{\"cwd\":\"$CS\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$CS/api/x.cs\"}}" \
-    | env -i HOME=$CH PATH=$TPATH CLAUDE_CODE_REMOTE=true $BIN hook $h >$LOG/.out 2>$LOG/.err
+    | env -i HOME=$CH PATH=$TPATH CLAUDE_CODE_REMOTE=true CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE=cloud_default $BIN hook $h >$LOG/.out 2>$LOG/.err
   RC=$? OUT=$(<$LOG/.out)
   t "cloud: hook $h does nothing in a cloud session" '[[ $RC == 0 && -z $OUT ]]'
 done
-print -r -- "{\"cwd\":\"$CS\"}" | env -i HOME=$CH PATH=$TPATH CLAUDE_CODE_REMOTE=true CLAUDE_CODE_REMOTE_SESSION_ID=session_test STACKFORK_TEST_CTL=$CTL STACKFORK_TEST_LOG=$LOG $BIN hook session-start >$LOG/.out 2>$LOG/.err
+print -r -- "{\"cwd\":\"$CS\"}" | env -i HOME=$CH PATH=$TPATH CLAUDE_CODE_REMOTE=true CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE=cloud_default CLAUDE_CODE_REMOTE_SESSION_ID=session_test STACKFORK_TEST_CTL=$CTL STACKFORK_TEST_LOG=$LOG $BIN hook session-start >$LOG/.out 2>$LOG/.err
 OUT=$(<$LOG/.out)
 t "cloud: session-start names the stack, the cloud name and sfk up" 'has "stackfork stack sample.stack" && has "$CLOUD_NAME" && has "stackfork up"'
 kill $HTTP_PID $RESP_PID 2>/dev/null

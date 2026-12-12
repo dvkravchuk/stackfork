@@ -20,7 +20,7 @@ Each cloud task already runs in a container of its own, so stackfork runs the st
 | `{workspace}` in names | `cloud-<8 hex>`, the session's name, so parallel sessions don't share queues or topics on a shared dev system |
 | `sfk new`, `rm`, `gc`, `open`, `sessions`, `heal`, `ui`, `--follow` | not available (error code `cloud`) |
 
-The mode comes from `STACKFORK_MODE` (`cloud` or `local`), else `"mode"` in `~/.stackfork/config.json`, else `cloud` when `CLAUDE_CODE_REMOTE=true`, which Claude Code on the web sets. `sfk --version` shows it.
+The mode comes from `STACKFORK_MODE` (`cloud` or `local`), else `"mode"` in `~/.stackfork/config.json`, else `cloud` when Claude Code on the web sets `CLAUDE_CODE_REMOTE=true` and `CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE`. A session on your own machine stays local. `sfk --version` shows it.
 
 ## Set up a cloud environment
 

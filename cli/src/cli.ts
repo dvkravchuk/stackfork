@@ -67,7 +67,7 @@ const usageText = `stackfork: one isolated workspace per task (contract: REFEREN
 it was made in. Other commands (new, doctor, ext, check, main) take --stack <s>, else $STACKFORK_STACK, else the stack
 the current directory is in, else the default in ~/.stackfork/config.json. check and doctor also take
 --stack <folder> of a stack not registered yet.
-Cloud mode (STACKFORK_MODE=cloud|local, else "mode" in config.json, else CLAUDE_CODE_REMOTE=true): the stack runs as main
+Cloud mode (STACKFORK_MODE=cloud|local, else "mode" in config.json, else a Claude Code cloud environment): the stack runs as main
 on its usual ports under the session's name (cloud-<8 hex>), found from the current directory without registration,
 secrets from environment variables; up and down are main's, down also runs the rm of the hooks that ran (--keep: not);
 new, rm, gc, open, sessions, heal, ui, --follow and config secret are refused (error code cloud).

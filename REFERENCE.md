@@ -275,7 +275,8 @@ In workspace mode the stack:
 
 For a cloud agent session (Claude Code on the web and the like), where each task already runs in a container of
 its own. The mode is `STACKFORK_MODE` (`cloud` or `local`), else `"mode"` in config.json, else `cloud` when
-`CLAUDE_CODE_REMOTE=true`. `sfk --version` and `sfk cloud` show it and where it comes from. Cloud mode only takes
+`CLAUDE_CODE_REMOTE=true` with `CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE` set (a cloud environment; a session on the
+user's own machine, Remote Control included, stays local). `sfk --version` and `sfk cloud` show it and where it comes from. Cloud mode only takes
 features away; it never loosens what is the human's to run.
 
 - **Stack:** no registration. `--stack` or `STACKFORK_STACK` (a name or a folder), else a registered stack, else the
@@ -305,7 +306,7 @@ features away; it never loosens what is the human's to run.
 - **doctor:** a `mode` and a `repos` row instead of the port rows and the hooks check; no VPN check and no
   secrets.jsonc requirement; a host it can't reach gets a hint about the session's network.
 - **Hooks:** `require-branch` and `block-main-checkout` do nothing when Claude Code's own environment has
-  `CLAUDE_CODE_REMOTE=true` (not `STACKFORK_MODE` or config.json, which an agent could change); `session-start`
+  `CLAUDE_CODE_REMOTE=true` and `CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE` (not `STACKFORK_MODE` or config.json, which an agent could change); `session-start`
   prints the stack, the session name, missing clones, whether it runs, and `sfk up`.
 
 ## CLI
