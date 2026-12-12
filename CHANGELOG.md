@@ -4,6 +4,10 @@ Every release of the `stackfork` npm package, the `Stackfork.Hosting` NuGet pack
 
 <!-- Add a line under ### Breaking changes, ### Added, ### Changed or ### Fixed. A breaking change says what the user has to do. -->
 
+### Added
+
+- Cloud agent sessions (Claude Code on the web): `sfk up` and `sfk down` run the stack as main on its usual ports over the session's clones, under the session name `cloud-<8 hex>`, with secrets from environment variables, `cloud` targets and skip in `stack.jsonc`, and `sfk cloud script` / `sfk cloud env` to set up the environment. Local mode is unchanged.
+
 ## 0.1.0 (2026-12-11)
 
 ### Added

@@ -120,7 +120,7 @@ case "$1" in
     echo "A new version of Aspire is available: 17.0.2"
     exec sleep 2 ;;
   resource) [ "$3" = start ] && { echo '{}'; sleep 1; exit 6; }; [ -f "$STACKFORK_TEST_CTL/resource.fail" ] && { echo "stub: resource failed" >&2; exit 5; }; echo "stub aspire $*" ;;
-  start|stop) [ "$1" = start ] && printf '%s\n' "${STACKFORK_TARGETS-unset}" >> "$STACKFORK_TEST_LOG/targets-env.log"; exec /usr/bin/python3 "$(dirname "$0")/aspire_state.py" "$@" ;;
+  start|stop) [ "$1" = start ] && { printf '%s\n' "${STACKFORK_TARGETS-unset}" >> "$STACKFORK_TEST_LOG/targets-env.log"; printf '%s|%s\n' "${STACKFORK_WORKSPACE-unset}" "${ASPIRE_ALLOW_UNSECURED_TRANSPORT-unset}" >> "$STACKFORK_TEST_LOG/workspace-env.log"; }; exec /usr/bin/python3 "$(dirname "$0")/aspire_state.py" "$@" ;;
   doctor) if [ -f "$STACKFORK_TEST_CTL/aspire-doctor.json" ]; then cat "$STACKFORK_TEST_CTL/aspire-doctor.json"; else echo "stub aspire $*"; fi ;;
   exit-7) exit 7 ;;
   *) echo "stub aspire $*" ;;
@@ -2751,7 +2751,7 @@ rm -rf $O2
 print "== modules, settings, heal"
 CF=$H/.stackfork/config.json
 dh --version --json
-t "--version --json: version, contract and schema" '[[ $(data) == "{\"version\":\"0.1.0\",\"contract\":3,\"schema\":1}" ]]'
+t "--version --json: version, contract, schema and mode" '[[ $(data) == "{\"version\":\"0.1.0\",\"contract\":3,\"schema\":1,\"mode\":\"local\",\"modeSource\":\"default\"}" ]]'
 dh modules --json
 t "modules --json: five modules, stack required, playwright off and Claude sessions on by default" \
   '[[ $(jq -c "[.[] | [.name, .required, .on, .source, .state]]" <<< $(data)) == "[[\"stack\",true,true,\"default\",\"ready\"],[\"ports\",false,true,\"default\",\"ready\"],[\"targets\",false,true,\"default\",\"ready\"],[\"playwright\",false,false,\"default\",\"off\"],[\"sessions\",false,true,\"default\",\"ready\"]]" ]]'
@@ -2791,6 +2791,93 @@ t "--help works on a fresh machine" '[[ $? == 0 ]] && grep -q "stackfork modules
 OUT=$(<$LOG/.out)
 t "modules --json with no stack registered: targets unknown" '[[ $(jq -c "[.[] | select(.name == \"targets\") | .state]" <<< $(data)) == "[\"unknown\"]" ]]'
 
+print "== cloud sessions"
+# A cloud session's folder holds its clones and nothing is registered: a fresh HOME, CLAUDE_CODE_REMOTE=true as the platform sets it.
+CH=$T/cloud-home CS=$T/cloud-session
+rm -rf $CH $CS && mkdir -p $CH $CS/api $CS/quotes $CS/web
+cp -R $S $CS/Sample.Stack && rm -rf $CS/Sample.Stack/.git $CS/Sample.Stack/secrets.jsonc $CS/Sample.Stack/Sample.Stack.AppHost/appsettings.Workspace.json
+jq '.root = ".." | .cloud = {targets: {quotes: "dev"}, skip: ["web"], tools: ["jq", "echo extra"]}' $FIX/stack.jsonc > $CS/Sample.Stack/stack.jsonc
+grep -v '^//' $FIX/services.jsonc | jq '.services.api.uses = {quotes: {}}' > $CS/Sample.Stack/services.jsonc
+CW=$CH/.stackfork/cloud/sample.stack
+# CS as cwd, the cloud environment's variables, and HOME=$CH; X adds more.
+ch() {
+  ( cd ${CC:-$CS} && exec env -i HOME=$CH PATH=$TPATH USER=$USER TMPDIR=$TMPDIR LANG=en_US.UTF-8 STACKFORK_TEST_LOG=$LOG STACKFORK_TEST_CTL=$CTL \
+      CLAUDE_CODE_REMOTE=true CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE=cloud_default CLAUDE_CODE_REMOTE_SESSION_ID=session_test "${X[@]}" $BIN "$@" ) >$LOG/.out 2>$LOG/.err
+  RC=$?
+  OUT=$(<$LOG/.out) ERR=$(<$LOG/.err)
+  X=() CC=
+}
+CLOUD_NAME=cloud-$(print -n session_test | shasum -a 256 | cut -c1-8)
+ch --version --json
+t "cloud: --version --json shows mode cloud from CLAUDE_CODE_REMOTE" '[[ $(jq -c "[.mode, .modeSource]" <<< $(data)) == "[\"cloud\",\"CLAUDE_CODE_REMOTE\"]" ]]'
+( cd $CS && env -i HOME=$CH PATH=$TPATH CLAUDE_CODE_REMOTE=true $BIN --version --json ) >$LOG/.out 2>&1
+OUT=$(<$LOG/.out)
+t "cloud: CLAUDE_CODE_REMOTE=true without a cloud environment type (Remote Control on a machine) stays local" '[[ $(jq -c "[.mode, .modeSource]" <<< $(data)) == "[\"local\",\"default\"]" ]]'
+X=(STACKFORK_MODE=local) ch --version --json
+t "cloud: STACKFORK_MODE=local wins" '[[ $(jq -c "[.mode, .modeSource]" <<< $(data)) == "[\"local\",\"STACKFORK_MODE\"]" ]]'
+for c in "new 101-x" "rm 101-x" "gc" "open" "sessions" "heal" "ui" "ls --follow" "doctor --follow" "config secret x"; do
+  ch ${=c} --json
+  t "cloud: $c is refused with code cloud" '[[ $RC == 1 ]] && ev ".type == \"error\" and .code == \"cloud\""'
+done
+ch modules --json
+t "cloud: ports and sessions are off for the cloud session" '[[ $(jq -c "[.[] | select(.name == \"ports\" or .name == \"sessions\") | [.on, .source]]" <<< $(data)) == "[[false,\"cloud\"],[false,\"cloud\"]]" ]]'
+ch targets --json
+t "cloud: the stack is found from the session folder with no registration; cloud.targets is the default" \
+  '[[ $RC == 0 ]] && [[ $(jq -r ".uses[] | select(.service == \"api\" and .dep == \"quotes\") | .default" <<< $(data)) == dev ]] && [[ ! -f $CH/.stackfork/config.json || $(jq -c ".stacks // {}" $CH/.stackfork/config.json) == "{}" ]]'
+X=(Services__api__uses__quotes__default=local) ch targets --json
+t "cloud: a Services__ variable wins over cloud.targets" '[[ $(jq -r ".uses[] | select(.service == \"api\" and .dep == \"quotes\") | .default" <<< $(data)) == local ]]'
+# A name with "-" (Secrets__quotes-dev) passes bash but not sh, which runs sfk here: these tests use names without one.
+X=(Secrets__QuotesKey=k1 ConnectionStrings__Db=c1) ch cloud env --json
+t "cloud: cloud env lists the variables, names only" '[[ $(jq -c "[.variables[].name] | sort" <<< $(data)) == "[\"ConnectionStrings__Db\",\"Secrets__QuotesKey\"]" ]] && ! has "k1"'
+X=(CLAUDECODE=1) ch cloud env --reveal --json
+t "cloud: cloud env --reveal is human-only" '[[ $RC == 1 ]] && ev ".code == \"human-only\""'
+ch cloud script
+t "cloud: cloud script installs .NET, Aspire, sfk and cloud.tools" 'has "dotnet-install.sh --channel 11.0" && has "Aspire.Cli" && has "npm install -g stackfork@" && has "apt-get install -y -qq jq" && has "^echo extra$"'
+ch up 101-x --json
+t "cloud: up refuses a workspace id" '[[ $RC == 1 ]] && ev ".code == \"cloud\""'
+rm -f $LOG/workspace-env.log
+ch up --dry-run --json
+t "cloud: up --dry-run names the session and the skipped services" 'ev ".type == \"result\" and (.data.effects | any(.step == \"cloud\" and .name == \"$CLOUD_NAME\" and .skipped == [\"web\"]))"'
+ch up --json
+t "cloud: up starts main with no secrets.jsonc, a Contract 4 file out of the clone and http allowed" \
+  '[[ $RC == 0 ]] && [[ $(jq -c ".Workspace | [.Contract, .Name, .Ports, .Mode, .ReposRoot]" $CW/appsettings.Workspace.json) == "[4,\"$CLOUD_NAME\",\"usual\",\"cloud\",\"$CS\"]" ]] && [[ $(lastlog workspace-env) == "$CW/appsettings.Workspace.json|true" ]] && [[ ! -e $CS/Sample.Stack/Sample.Stack.AppHost/appsettings.Workspace.json ]]'
+print quotes=local > $CW/hooks.done
+rm -f $LOG/hooks.log
+ch down --keep --json
+t "cloud: down --keep leaves the rm hooks" '[[ $RC == 0 ]] && [[ ! -s $LOG/hooks.log ]] && [[ -f $CW/hooks.done ]]'
+ch down --json
+t "cloud: down runs the rm of the hooks that ran, under the session name, then forgets them" \
+  '[[ $RC == 0 ]] && grep -q "^rm|$CLOUD_NAME|$CS|" $LOG/hooks.log && [[ ! -f $CW/hooks.done ]]'
+mv $CS/web $CS/web-renamed
+ch up --json
+t "cloud: up with a repo not cloned fails with missing-repos" '[[ $RC == 1 ]] && ev ".code == \"missing-repos\" and (.message | test(\"web\"))"'
+jq '.repos[2].remote = "acme/web-renamed"' $CS/Sample.Stack/stack.jsonc > $TMP/cs.json && cp $TMP/cs.json $CS/Sample.Stack/stack.jsonc
+ch up --dry-run --json
+t "cloud: a repo with remote counts as cloned when the remote's clone is there" 'ev ".type == \"result\" and (.data.effects | any(.step == \"cloud\" and .missing == []))"'
+ch down
+ch up
+t "cloud: up links the clone under the folder name" '[[ -L $CS/web && ${$(readlink $CS/web)} == $CS/web-renamed ]]'
+ch down
+ch doctor --only stack,net --json
+t "cloud: doctor has a mode row, no secrets.jsonc failure, no port rows" \
+  'jq -e "(.checks | any(.name == \"mode\" and .status == \"ok\")) and (.checks | all(.name != \"local-settings\" and .name != \"main-ports\" and .name != \"port-pool\"))" <<< $(data) >/dev/null'
+mkdir -p $CS/Other.Stack && print '{ "name": "Other" }' > $CS/Other.Stack/stack.jsonc
+ch targets --json
+t "cloud: two stacks in the session folder need STACKFORK_STACK" '[[ $RC == 1 ]] && ev ".code == \"no-stack\" and (.message | test(\"STACKFORK_STACK\"))"'
+X=(STACKFORK_STACK=$CS/Sample.Stack) ch targets --json
+t "cloud: STACKFORK_STACK picks one by folder" '[[ $RC == 0 ]]'
+CC=$CS/Sample.Stack/Sample.Stack.AppHost ch targets --json
+t "cloud: inside a stack folder that stack is the one" '[[ $RC == 0 ]]'
+rm -rf $CS/Other.Stack
+for h in require-branch block-main-checkout; do
+  print -r -- "{\"cwd\":\"$CS\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$CS/api/x.cs\"}}" \
+    | env -i HOME=$CH PATH=$TPATH CLAUDE_CODE_REMOTE=true CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE=cloud_default $BIN hook $h >$LOG/.out 2>$LOG/.err
+  RC=$? OUT=$(<$LOG/.out)
+  t "cloud: hook $h does nothing in a cloud session" '[[ $RC == 0 && -z $OUT ]]'
+done
+print -r -- "{\"cwd\":\"$CS\"}" | env -i HOME=$CH PATH=$TPATH CLAUDE_CODE_REMOTE=true CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE=cloud_default CLAUDE_CODE_REMOTE_SESSION_ID=session_test STACKFORK_TEST_CTL=$CTL STACKFORK_TEST_LOG=$LOG $BIN hook session-start >$LOG/.out 2>$LOG/.err
+OUT=$(<$LOG/.out)
+t "cloud: session-start names the stack, the cloud name and sfk up" 'has "stackfork stack sample.stack" && has "$CLOUD_NAME" && has "stackfork up"'
 kill $HTTP_PID $RESP_PID 2>/dev/null
 
 t "the real ~/.stackfork was never changed" '[[ $(home_sig) == $REAL_HOME_SIG ]]'

@@ -16,6 +16,17 @@ several repos as one dashboard. `sfk` (same as `stackfork`) runs it in two ways:
 Nothing auto-starts, and the stack never edits the repos it runs. The contract (every command, file and `--json`
 field) is the stackfork REFERENCE.md (in the repo and the npm package); `sfk --help` lists the commands.
 
+**In a cloud session** (Claude Code on the web and the like: `sfk --version` says `mode: cloud`) there are no
+workspaces: the container already isolates the task. The stack runs as main on its usual ports over the session's
+clones, under the session's name `cloud-<8 hex>` (what `{workspace}` becomes in names on shared systems). The
+stack is found from the session folder with no `sfk stacks add` (two stacks there: set `STACKFORK_STACK` to the
+folder of one). Secrets come from the environment's variables (`Secrets__<name>`, `ConnectionStrings__<name>`),
+not secrets.jsonc. `sfk up` and `sfk down` take no id; run `sfk down` before the task ends, so the rm of the hooks
+that ran cleans up what they made on shared systems. `new`, `rm`, `gc`, `open`, `sessions`, `heal`, `ui` and
+`--follow` fail with code `cloud`; everything else below works the same. A host `sfk doctor` can't reach is
+usually the session's network: say so to the user rather than retrying, and suggest a local target
+(`sfk targets <svc>.<dep>=local`) where one exists. Details: REFERENCE.md, "Cloud mode".
+
 **Changing a stack:** adding a service, a dependency, a target, a hook or a secret, or editing `stack.jsonc`,
 `services.jsonc`, `externals.jsonc`, `secrets.jsonc` or `personal.jsonc`: read `references/configuration.md` first.
 A stack is config files only: stackfork generates its Aspire AppHost.

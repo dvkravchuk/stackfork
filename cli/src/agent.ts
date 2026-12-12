@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { alive, claudeDir, cliJs, coreFiles, entryStack, home, hub, isId, loadWs, mainCheckout, nameEq, nameKey, nodeExe, P, packageSkills, pkgDir, readRegistry, stackOfWs, stacks, useStack, win, wsAt, wss, type Result, type Ws } from './core.js';
 import { isObj, objs, opt, parseJsonc, readText, say, strArr, warn, writeJson, type Json, type JsonObject } from './output.js';
+import { cloudName, cloudSession } from './cloud.js';
 import { envVar, firstLine, isDir, isFile, isUnder, openUrl, run, samePath, tryRun } from './proc.js';
 
 export function writeClaudeSettings(id: string, ws: string): void {
@@ -348,6 +349,8 @@ export async function hook(args: string[]): Promise<number> {
     for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
     const input = JSON.parse(Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/, '')) as Json;
     if (!isObj(input)) return 0;
+    // A cloud session has no workspaces and no main checkouts to guard: its clones are the task's own.
+    if (cloudSession()) return name === 'session-start' ? await cloudSessionStart(input) : 0;
     return name === 'require-branch' ? await requireBranch(input) : name === 'session-start' ? await sessionStart(input) : blockMainCheckout(input);
   } catch {
     return 0;
@@ -422,6 +425,35 @@ async function sessionStart(input: JsonObject): Promise<number> {
       : `The stack is not running (stackfork up ${w.id}).`,
     `Load the stackfork skill (Aspire plugin skills only when needed); every stack call goes through 'sfk aspire', never --apphost or the Aspire MCP's stack tools.`,
     await modulesLine(),
+  ].join('\n'));
+  return 0;
+}
+
+// The cloud variant: the stack found from the session's folder, the clones it misses, whether it runs, what to run.
+async function cloudSessionStart(input: JsonObject): Promise<number> {
+  const cwd = opt(input.cwd) || process.cwd();
+  process.chdir(cwd);
+  const { mode } = await import('./cloud.js');
+  let s;
+  try {
+    s = P();
+  } catch (e) {
+    console.log(`stackfork: cloud session (mode: cloud, from ${mode().source}), but no stack: ${(e as Error).message}.`);
+    return 0;
+  }
+  const { missingRepos } = await import('./workspaces.js');
+  const missing = missingRepos();
+  const { ps, mainStack, runs } = await import('./workspaces.js');
+  const all = await ps();
+  const running = all?.find(runs(mainStack(false)));
+  console.log([
+    `stackfork stack ${s.name} (${s.title}) in a cloud session (mode: cloud, from ${mode().source}): it runs as main on its usual ports, under the name ${cloudName()}; there are no workspaces here.`,
+    `Its repos are in ${s.root}/<Folder>: ${s.repos.map((r) => r.folder).join(', ')}.`,
+    missing.length > 0 ? `Not cloned in this session: ${missing.join(', ')}; add those repositories to the session, or the stack can't start.` : 'Every repo is cloned.',
+    all === undefined ? `Stack state unknown ('aspire ps' failed; stackfork doctor).`
+      : running ? `The stack is running; dashboard ${running.dashboard ?? '(no URL yet)'}.`
+      : `The stack is not running (stackfork up).`,
+    `Load the stackfork skill; every stack call goes through 'sfk aspire', never --apphost or the Aspire MCP's stack tools. Before the task ends, run 'sfk down'.`,
   ].join('\n'));
   return 0;
 }

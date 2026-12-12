@@ -21,13 +21,16 @@ internal static class StackHooks
             // The name the CLI knows the stack by; only the CLI can pass it down.
             ["STACKFORK_STACK"] = Environment.GetEnvironmentVariable("STACKFORK_STACK") ?? "",
             ["STACKFORK_ROOT"] = workspace?.Folder ?? catalog.ReposRoot,
-            ["STACKFORK_PORT_START"] = workspace?.PortStart.ToString() ?? "",
+            ["STACKFORK_PORT_START"] = workspace is { MovesPorts: true } ? workspace.PortStart.ToString() : "",
             ["STACKFORK_APPHOST_DIR"] = builder.AppHostDirectory,
             ["STACKFORK_STACK_DIR"] = catalog.StackDir,
             ["STACKFORK_SECRETS"] = context.Secrets,
             ["STACKFORK_PERSONAL"] = context.Personal,
         };
-        var doneFile = workspace is null ? null : Path.Combine(catalog.StackDir, "hooks.done");
+        // A cloud stack lists them next to its workspace file, out of the clone; sfk down runs their rm.
+        var doneFile = workspace is null ? null
+            : workspace.MovesPorts ? Path.Combine(catalog.StackDir, "hooks.done")
+            : Path.Combine(Path.GetDirectoryName(StackHost.WorkspaceFileOf(builder.AppHostDirectory))!, "hooks.done");
 
         foreach (var hook in catalog.Hooks)
         {

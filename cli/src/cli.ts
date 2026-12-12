@@ -55,6 +55,10 @@ const usageText = `stackfork: one isolated workspace per task (contract: REFEREN
   stackfork config edit <file> --expect <hash> [--dry-run]    a JSON list of {path, value|remove} on stdin; keeps comments
   stackfork config secret <name> [--cs] [--remove]    set one Secrets (--cs: ConnectionStrings) entry of secrets.jsonc, value on stdin
   stackfork heal                                      point every workspace's hooks and rules at this stackfork again
+  stackfork cloud                                     the mode (cloud or local) and where it comes from
+  stackfork cloud script                              the setup script of a cloud environment for this stack (.NET, Aspire, sfk, tools, images)
+  stackfork cloud env [--reveal]                      the stack's secrets as cloud environment variables (Secrets__X=...); --reveal: values
+                                                      (the human runs it); --write: those variables into secrets.jsonc, in a setup script
   stackfork ui [--port <n>] [--no-open]               the web UI on 127.0.0.1 (the human runs it; not inside a Claude session)
   stackfork --version                                 the version and the --json contract
   stackfork hook require-branch|block-main-checkout|session-start
@@ -63,6 +67,10 @@ const usageText = `stackfork: one isolated workspace per task (contract: REFEREN
 it was made in. Other commands (new, doctor, ext, check, main) take --stack <s>, else $STACKFORK_STACK, else the stack
 the current directory is in, else the default in ~/.stackfork/config.json. check and doctor also take
 --stack <folder> of a stack not registered yet.
+Cloud mode (STACKFORK_MODE=cloud|local, else "mode" in config.json, else a Claude Code cloud environment): the stack runs as main
+on its usual ports under the session's name (cloud-<8 hex>), found from the current directory without registration,
+secrets from environment variables; up and down are main's, down also runs the rm of the hooks that ran (--keep: not);
+new, rm, gc, open, sessions, heal, ui, --follow and config secret are refused (error code cloud).
 --json (every command but aspire and hook): NDJSON on stdout, the last line a result or an error (REFERENCE.md, Contract).
 sfk is the same command.`;
 
@@ -74,8 +82,10 @@ async function main(args: string[]): Promise<number> {
   }
   if (args.length === 1 && args[0] === '--version') {
     const version = (JSON.parse(fs.readFileSync(path.join(path.dirname(cliJs), '..', 'package.json'), 'utf8')) as { version?: string }).version ?? '0.0.0';
-    if (out.json) emit('result', { command: 'version', data: { version, contract: 3, schema: 1 } });
-    else console.log(`stackfork ${version}`);
+    const { mode } = await import('./cloud.js');
+    const m = mode();
+    if (out.json) emit('result', { command: 'version', data: { version, contract: 3, schema: 1, mode: m.mode, modeSource: m.source } });
+    else console.log(`stackfork ${version}${m.mode === 'cloud' ? ` (mode: cloud, from ${m.source})` : ''}`);
     return 0;
   }
   if (args.length === 0 || (args.some((a) => a === '-h' || a === '--help') && args[0] !== 'aspire') || (args.length === 1 && args[0] === 'help')) {
@@ -91,11 +101,13 @@ async function main(args: string[]): Promise<number> {
     const { checkCmd, doctor, extCmd } = await import('./ext.js');
     const { aspire, down, gc, ls, newCmd, open, pathCmd, rm, sessionsCmd, up, url } = await import('./workspaces.js');
     const { stacksCmd } = await import('./stacks.js');
+    const { notInCloud } = await import('./cloud.js');
     const parse = (max: number, valued: string[] = [], switches: string[] = []): Opts => {
       const o = Opts.parse(rest, max, [...valued, '--stack'], switches);
       selection.flag = o.one('--stack');
       return o;
     };
+    refuseInCloud(args[0]!, rest, notInCloud);
     let r: Result;
     switch (args[0]) {
       case 'doctor': selection.folder = true; r = await doctor(parse(0, ['--only', '--ext'], ['--follow', '--cached', '--cached-only'])); break;
@@ -103,7 +115,8 @@ async function main(args: string[]): Promise<number> {
       case 'check': selection.folder = true; r = await checkCmd(parse(1, ['--explain'])); break;
       case 'new': r = await newCmd(parse(1, ['--base'])); break;
       case 'up': r = await up(Opts.parse(rest, 1, ['--expect'], ['--dry-run'])); break;
-      case 'down': r = await down(Opts.parse(rest, 1, ['--expect'], ['--dry-run'])); break;
+      case 'down': r = await down(Opts.parse(rest, 1, ['--expect'], ['--dry-run', '--keep'])); break;
+      case 'cloud': r = await (await import('./cloud-cmd.js')).cloudCmd(parse(1, [], ['--reveal', '--write'])); break;
       case 'ls': r = await ls(parse(1, ['--diff'], ['--running', '--follow', '--fresh', '--git'])); break;
       case 'url': r = await url(parse(2, ['--ws'])); break;
       case 'path': r = await pathCmd(parse(1, ['--ws'])); break;
@@ -126,6 +139,22 @@ async function main(args: string[]): Promise<number> {
     return r.exit ?? 0;
   } catch (e) {
     return error(e);
+  }
+}
+
+// What makes or tends a workspace, or needs a human at the machine, is refused in a cloud session (error code cloud).
+function refuseInCloud(command: string, rest: string[], notInCloud: (what: string, why: string) => void): void {
+  const isolated = "the session's container already isolates the task, so the stack runs as main (stackfork up)";
+  const reason: Record<string, string> = {
+    new: isolated, rm: isolated, gc: isolated, heal: isolated,
+    open: 'there is no desktop to open it on (stackfork url gives the links)',
+    sessions: 'there is no list of Claude sessions in it',
+    ui: 'no browser of the human reaches it',
+  };
+  if (reason[command] !== undefined) notInCloud(`stackfork ${command}`, reason[command]);
+  if ((command === 'ls' || command === 'doctor') && rest.includes('--follow')) notInCloud(`stackfork ${command} --follow`, 'it serves UIs, and no UI runs there');
+  if (command === 'config' && rest[0] === 'secret') {
+    notInCloud('stackfork config secret', 'a secret is a variable of the cloud environment there (Secrets__<name>, ConnectionStrings__<name>; stackfork cloud env)');
   }
 }
 

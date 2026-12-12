@@ -4,14 +4,16 @@ import { claudeSessions, openClaude, repointHooks, writeClaudeSettings } from '.
 import { isOn, moduleNamed, needModule } from './modules.js';
 import {
   apps, appHostsDir, configFile, portClaims, Fail, hub, fail, interrupted, isId, loadWs, machine, mainCheckout, nameEq, nameKey, Opts, P, portStartOf, ports, readRegistry, registry, reserve, runDir,
-  repoPathKeys, safeId, selection, services, snapshotSkip, entryStack, loadedStacks, stackDef, stackNamed, stackOfWs, stacks, state, useStack, win, workspacesAt, wsAt, wss,
+  repoPathKeys, safeId, selection, services, snapshotSkip, usesContainers, entryStack, loadedStacks, stackDef, stackNamed, stackOfWs, stacks, state, useStack, win, workspacesAt, wsAt, wss,
   type App, type Repo, type Result, type Running, type Stack, type Ws,
 } from './core.js';
 import { child, localSettings, toolChecks } from './ext.js';
-import { ensureMainAppHost, writeAppHost } from './apphost.js';
+import { cloudDir, ensureMainAppHost, writeAppHost, writeCloudWorkspace } from './apphost.js';
+import { cloudName, isCloud } from './cloud.js';
+import { spawn } from 'node:child_process';
 import { chosenOf, readChosen, targetsFile, usesOf } from './targets.js';
 import { hash, hasJson, int, isObj, jsonFrom, jsonLine, log, objs, opt, out, progress, readText, say, strArr, text, warn, writeJson, type Json, type JsonObject } from './output.js';
-import { deleteDir, envVar, firstLine, git, isDir, isFile, isUnder, killTree, must, now, openUrl, run, samePath, sh, spawnLines, tryRun } from './proc.js';
+import { deleteDir, envVar, firstLine, git, isDir, isFile, isUnder, killTree, must, now, onPath, openUrl, run, samePath, sh, spawnLines, tryRun } from './proc.js';
 
 export async function newCmd(o: Opts): Promise<Result> {
   if (o.pos.length !== 1) throw new Fail('usage: stackfork new <id> [--base <Folder>=<branch>]...', 'usage');
@@ -142,7 +144,15 @@ async function copyFrom(src: string, dst: string): Promise<void> {
 export const runs = (stack: Stack) => (r: Running) => r.stack === stack.name && (stack.ws !== undefined || r.of === P().name);
 
 // A dry run writes nothing, main's generated AppHost included.
-const upDownStack = (o: Opts): Stack => ((o.pos[0] ?? envVar('WS')) === 'main' ? mainStack(!o.has('--dry-run')) : wsStack(requireWs(o.pos[0])));
+// In a cloud session there are no workspaces: up and down are main's, with or without "main".
+const upDownStack = (o: Opts): Stack => {
+  const id = o.pos[0] ?? envVar('WS');
+  if (isCloud()) {
+    if (id !== undefined && id !== 'main') fail(`no workspace '${id}' in a cloud session: the stack runs as main (stackfork up)`, 'cloud');
+    return mainStack(!o.has('--dry-run'));
+  }
+  return id === 'main' ? mainStack(!o.has('--dry-run')) : wsStack(requireWs(o.pos[0]));
+};
 
 const psFailed = "'aspire ps' failed; check the aspire CLI (stackfork doctor)";
 
@@ -162,10 +172,18 @@ export async function up(o: Opts): Promise<Result> {
     return links(stack, running.dashboard, false);
   }
   if (w) writeSnapshot(w, stack);
+  const cloud = isCloud() ? await cloudPrepare() : undefined;
 
   progress('aspire-start', 'start');
   // STACKFORK_STACK reaches the AppHost's hooks; STACKFORK_TARGETS is main's only source of its chosen targets.
-  must(await run('aspire', startArgs(stack), { inherit: true, env: { STACKFORK_STACK: P().name, STACKFORK_TARGETS: targetsFile(w?.id ?? 'main') } }), 'aspire start', 'aspire-failed');
+  // STACKFORK_WORKSPACE is a cloud session's file only; elsewhere it is cleared, so one left in a shell changes nothing.
+  must(await run('aspire', startArgs(stack), {
+    inherit: true,
+    env: {
+      STACKFORK_STACK: P().name, STACKFORK_TARGETS: targetsFile(w?.id ?? 'main'), STACKFORK_WORKSPACE: cloud ?? null,
+      ...(cloud === undefined ? {} : { ASPIRE_ALLOW_UNSECURED_TRANSPORT: 'true' }),
+    },
+  }), 'aspire start', 'aspire-failed');
   progress('aspire-start', 'done');
   progress('wait-dashboard', 'start');
   const started = await listed(stack, 10_000);
@@ -238,19 +256,82 @@ function writeSnapshot(w: Ws, stack: Stack): void {
 
 export async function down(o: Opts): Promise<Result> {
   const stack = upDownStack(o);
+  if (o.has('--keep') && !isCloud()) fail('--keep is for a cloud session: elsewhere down never runs rm hooks (stackfork rm does)', 'usage');
   const all = await ps();
   if (planned(o)) {
-    const shown = planResult(downPlan(stack, all), o);
+    const shown = planResult(downPlan(stack, all, o.has('--keep')), o);
     if (shown) return shown;
   }
   if (all && !all.some(runs(stack))) {
     say(`${stack.name} is not running`);
-    return { data: { id: stack.name, wasRunning: false, aspireExit: null } };
+    const cleaned = isCloud() && !o.has('--keep') ? await cloudRmHooks() : undefined;
+    return { data: { id: stack.name, wasRunning: false, aspireExit: null, ...(cleaned === undefined ? {} : { rmHooks: cleaned }) } };
   }
   progress('aspire-stop', 'start');
   const code = (await run('aspire', ['stop', ...appHostArgs(stack.appHost)], { inherit: true })).code;
   progress('aspire-stop', 'done', { aspireExit: code });
-  return { data: { id: stack.name, wasRunning: all ? true : null, aspireExit: code }, exit: code === 0 ? 0 : 1 };
+  // A cloud container just disappears and nobody runs rm: what an up hook made under the session's name on a shared
+  // system is cleaned up here, unless --keep.
+  const cleaned = isCloud() && !o.has('--keep') && code === 0 ? await cloudRmHooks() : undefined;
+  return { data: { id: stack.name, wasRunning: all ? true : null, aspireExit: code, ...(cleaned === undefined ? {} : { rmHooks: cleaned }) }, exit: code === 0 ? 0 : 1 };
+}
+
+// The main checkouts a cloud session lacks. A repo with "remote" whose clone has the remote's name gets a link under
+// its folder name, so the stack finds it where stack.jsonc says.
+export function missingRepos(link = false): string[] {
+  return P().repos.flatMap((r) => {
+    const dir = mainCheckout(r);
+    if (isDir(dir)) return [];
+    const clone = r.remote === undefined ? undefined : path.join(P().root, r.remote.split('/')[1]!);
+    if (clone !== undefined && isDir(clone)) {
+      if (link) fs.symlinkSync(clone, dir, 'dir');
+      return [];
+    }
+    return [r.remote === undefined ? r.folder : `${r.folder} (${r.remote})`];
+  });
+}
+
+// Before a cloud start: every clone there, Docker's daemon up when a service is a container, the workspace file written.
+async function cloudPrepare(): Promise<string> {
+  const missing = missingRepos(true);
+  if (missing.length > 0) {
+    fail(`not cloned in this session: ${missing.join(', ')}; add those repositories to the session (expected under ${P().root})`, 'missing-repos');
+  }
+  if (usesContainers(P())) await startDocker();
+  return writeCloudWorkspace(P());
+}
+
+// Cloud images have docker but don't start its daemon. A failure only warns: only container services need it.
+async function startDocker(): Promise<void> {
+  if ((await tryRun('docker', ['info'], { timeoutMs: 15_000 })).code === 0) return;
+  if (!onPath('dockerd')) {
+    warn('docker-missing', 'a service is a container, but there is no docker daemon (dockerd) here; container services will not start');
+    return;
+  }
+  progress('dockerd', 'start');
+  const logFile = path.join(hub, 'cloud', 'dockerd.log');
+  fs.mkdirSync(path.dirname(logFile), { recursive: true });
+  const log = fs.openSync(logFile, 'a');
+  spawn('dockerd', [], { detached: true, stdio: ['ignore', log, log] }).unref();
+  for (const until = Date.now() + 30_000; Date.now() < until; await new Promise((r) => setTimeout(r, 1000))) {
+    if ((await tryRun('docker', ['info'], { timeoutMs: 5_000 })).code === 0) {
+      progress('dockerd', 'done');
+      return;
+    }
+  }
+  warn('docker-failed', `dockerd did not come up in 30 s (${logFile}); container services will not start`);
+}
+
+async function cloudRmHooks(): Promise<JsonObject[]> {
+  const file = path.join(cloudDir(P()), 'hooks.done');
+  const done = isFile(file) ? readText(file).split(/\r?\n/) : [];
+  const hooks = P().rmHooks.filter((h) => done.includes(h.when));
+  if (hooks.length === 0) return [];
+  progress('rm-hooks', 'start', { id: 'main' });
+  const ok = await runCommands('rm hook', hooks.map((h) => h.rm), P().root, cloudName(), P().root, undefined);
+  progress('rm-hooks', 'done', { id: 'main' });
+  if (ok) fs.rmSync(file, { force: true });
+  return hooks.map((h) => ({ when: h.when, rm: h.rm }));
 }
 
 type Plan = { command: string; id: string; force: boolean; effects: JsonObject[]; problems: JsonObject[]; notes: JsonObject[] };
@@ -293,7 +374,13 @@ async function upPlan(stack: Stack): Promise<Plan> {
   const window = windowOf(w?.portStart);
   effects.push({ step: 'ports', ...window, apps: stackApps(stack), text: w ? `ports ${text(window.portStart)}-${text(window.portEnd)}` : 'the usual ports' });
   const svcs = Object.entries(services(P()));
-  const autoStart = svcs.filter(([, v]) => isObj(v) && child(v, 'autoStart') === true).map(([name]) => name);
+  // cloud.skip: services that don't start in a cloud session (the AppHost makes them explicit-start).
+  const skipped = isCloud() ? P().cloud.skip : [];
+  const autoStart = svcs.filter(([name, v]) => isObj(v) && child(v, 'autoStart') === true && !skipped.includes(name)).map(([name]) => name);
+  if (isCloud()) {
+    const missing = missingRepos();
+    effects.push({ step: 'cloud', name: cloudName(), missing, skipped, text: `a cloud session: main named ${cloudName()}${missing.length > 0 ? `; not cloned: ${missing.join(', ')}` : ''}${skipped.length > 0 ? `; not started: ${skipped.join(', ')}` : ''}` });
+  }
   effects.push({
     step: 'aspire-start', cmd: ['aspire', ...startArgs(stack)].join(' '), services: svcs.length, autoStart,
     text: `starts the AppHost: ${svcs.length} services, ${autoStart.length === 0 ? 'none' : autoStart.join(', ')} at once`,
@@ -317,7 +404,7 @@ function upHooks(id: string, autoStart: string[]): JsonObject[] {
   });
 }
 
-function downPlan(stack: Stack, all: Running[] | undefined): Plan {
+function downPlan(stack: Stack, all: Running[] | undefined, keep = false): Plan {
   const running = all === undefined ? null : all.some(runs(stack));
   const window = windowOf(stack.ws?.portStart);
   const effects: JsonObject[] = running === false ? [{ step: 'noop', text: `${stack.name} is not running` }] : [{
@@ -325,6 +412,14 @@ function downPlan(stack: Stack, all: Running[] | undefined): Plan {
     text: `stops ${stack.name}${stack.ws ? `, frees ports ${text(window.portStart)}-${text(window.portEnd)}` : ''}${running === null ? " (aspire ps failed, so it may not be running)" : ''}`,
   }];
   const notes = stack.ws ? doneRmHooks(stack.ws.id).map((h) => ({ ...h, text: `what "${h.when}" made stays until sfk rm ${stack.name}` })) : [];
+  if (isCloud()) {
+    const file = path.join(cloudDir(P()), 'hooks.done');
+    const done = isFile(file) ? readText(file).split(/\r?\n/) : [];
+    for (const h of P().rmHooks.filter((x) => done.includes(x.when))) {
+      if (keep) notes.push({ ...h, text: `what "${h.when}" made stays (--keep)` });
+      else effects.push({ step: 'rm-hook', when: h.when, rm: h.rm, text: `runs the rm of "${h.when}": ${h.rm}` });
+    }
+  }
   return { command: 'down', id: stack.name, force: false, effects, problems: [], notes };
 }
 

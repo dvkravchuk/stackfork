@@ -71,11 +71,14 @@ URLs go to the OS opener and are never printed.
 | `sfk config edit <file> --expect <hash> [--dry-run]` | apply a JSON list of `{path, value}` or `{path, remove}` from stdin, keeping comments |
 | `sfk config secret <name> [--cs] [--remove]` | set (value on stdin) or remove a `Secrets` entry; `--cs` for `ConnectionStrings` |
 | `sfk modules [enable\|disable\|check <name>]` | the optional modules and their checks; `enable` and `disable` are yours to run |
-| `sfk settings [get [<key>] \| set <key> <value>]` | machine settings: `ui.theme`, `ui.port`, `default`, `ports.start`, `ports.windowSize`, `ports.maxWindows`, `open.<name>`, `agent` |
+| `sfk settings [get [<key>] \| set <key> <value>]` | machine settings: `ui.theme`, `ui.port`, `default`, `ports.start`, `ports.windowSize`, `ports.maxWindows`, `open.<name>`, `agent`, `mode` |
 | `sfk heal` | point every workspace's hooks and deny rules at this `sfk` again, after an update or a move |
 | `sfk ui [--port <n>] [--no-open]` | the [web UI](/stackfork/docs/web-ui/) on 127.0.0.1 (you run it) |
 | `sfk ui agent install\|uninstall\|status` | macOS: a launchd agent that runs `sfk ui --no-open` at login |
-| `sfk --version` | the version; with `--json` also the contract and schema numbers |
+| `sfk --version` | the version and, in a cloud session, the mode; with `--json` also the contract and schema numbers and the mode |
+| `sfk cloud` | the mode (`cloud` or `local`) and where it comes from |
+| `sfk cloud script` | the setup script of a [cloud environment](/stackfork/docs/cloud/) for this stack |
+| `sfk cloud env [--reveal \| --write]` | the stack's secrets as cloud environment variables (names; `--reveal`, yours to run: values); `--write`: those variables into `secrets.jsonc`, in a setup script |
 | `sfk hook require-branch\|block-main-checkout\|session-start` | Claude Code hook entry points; see [Workspace rules](/stackfork/docs/guides/workspace-rules/) |
 
 The files `config` takes: `stack.jsonc`, `services.jsonc`, `externals.jsonc`, `personal.jsonc` and `secrets.example.jsonc`; `config get` also `secrets.jsonc`.

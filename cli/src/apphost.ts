@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { cliJs, ports, type StackConfig } from './core.js';
+import { cloudName, isCloud } from './cloud.js';
+import { cliJs, hub, ports, type StackConfig } from './core.js';
 import { readText } from './output.js';
 import { isFile } from './proc.js';
 
@@ -86,12 +87,31 @@ export function writeAppHost(dir: string, s: StackConfig, stackDir?: string): vo
   write(path.join(dir, 'AppHost.csproj'), csproj(s));
   write(path.join(dir, 'AppHost.cs'), 'using Stackfork.Hosting;\n\nDistributedApplication.CreateBuilder(args).AddStack().Build().Run();\n');
   write(path.join(dir, 'aspire.config.json'), json({ appHost: { path: 'AppHost.csproj' } }));
-  write(path.join(dir, 'Properties', 'launchSettings.json'), json(launch));
+  write(path.join(dir, 'Properties', 'launchSettings.json'), json(isCloud() ? cloudLaunch : launch));
   write(path.join(dir, 'appsettings.json'), json({
     Logging: { LogLevel: { Default: 'Information', 'Microsoft.AspNetCore': 'Warning', 'Aspire.Hosting.Dcp': 'Warning' } },
     ASPIRE_PROXYLESS_ENDPOINT_PORT_RANGE: `10000-${ports().start - 1}`,
   }));
   if (stackDir !== undefined) write(path.join(dir, 'stackfork.json'), json({ StackDir: stackDir }));
+}
+
+// In a cloud session the http profile comes first, so the AppHost needs no trusted dev certificate on Linux.
+const cloudLaunch = {
+  $schema: launch.$schema,
+  profiles: {
+    http: { ...launch.profiles.http, launchBrowser: false, environmentVariables: { ...launch.profiles.http.environmentVariables, ASPIRE_ALLOW_UNSECURED_TRANSPORT: 'true' } },
+    https: { ...launch.profiles.https, launchBrowser: false },
+  },
+};
+
+// A cloud session's stack is main under a name (Contract 4: the usual ports, Mode cloud), its file kept out of the clone;
+// the AppHost finds it through STACKFORK_WORKSPACE, and lists the hooks whose up ran in hooks.done next to it.
+export const cloudDir = (s: StackConfig): string => path.join(hub, 'cloud', s.name);
+
+export function writeCloudWorkspace(s: StackConfig): string {
+  const file = path.join(cloudDir(s), 'appsettings.Workspace.json');
+  write(file, json({ Workspace: { Contract: 4, Name: cloudName(), ReposRoot: s.root, Ports: 'usual', Mode: 'cloud' } }));
+  return file;
 }
 
 export function ensureMainAppHost(s: StackConfig): void {

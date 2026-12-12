@@ -76,6 +76,60 @@ public class SampleStackTests
         Assert.Equal(Path.Combine(SamplesDir, "repos", "api", "api.csproj"), Resource(builder, "api").Annotations.OfType<IProjectMetadata>().Single().ProjectPath);
     }
 
+    // A cloud session: main's ports and repos under a name of its own, stack.jsonc's "cloud" defaults, secrets from the environment.
+    [Fact]
+    public async Task Cloud()
+    {
+        Environment.SetEnvironmentVariable("Secrets__quotes-dev", "env-key");
+        Environment.SetEnvironmentVariable("Services__api__uses__log-level__default", "verbose");
+        try
+        {
+            await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Sample_Stack_AppHost>(
+                ["--Workspace:Contract=4", "--Workspace:Name=cloud-ab12cd34", $"--Workspace:ReposRoot={Path.Combine(SamplesDir, "repos")}",
+                 "--Workspace:Ports=usual", "--Workspace:Mode=cloud", "--cloud:targets:redis=container", "--cloud:targets:api.quotes=dev", "--cloud:skip:0=redis-local"]);
+
+            Assert.Equal("Sample.Stack · cloud-ab12cd34", builder.Configuration["AppHost:DashboardApplicationName"]);
+            Assert.Equal(5100, Endpoint(builder, "web", "http").Port);
+            Assert.Equal(5101, Endpoint(builder, "api", "http").Port);
+            Assert.Equal(6381, Endpoint(builder, "redis-container", "tcp").Port);
+            Assert.Equal("cloud-ab12cd34", (await Env(builder, "quotes"))["QUOTES_NAMESPACE"]);
+            Assert.Equal("quotes-ws-cloud_ab12cd34", (await Env(builder, "quotes"))["QUOTES_BUS"]);
+
+            var api = await Env(builder, "api");
+            Assert.Contains("redis-container", api["Redis__ConnectionString"]);
+            Assert.Equal("https://example.com/", api["Quotes__Url"]);
+            Assert.Equal("Debug", api["Logging__LogLevel__Default"]);
+            Assert.Equal("env-key", builder.Configuration["Secrets:quotes-dev"]);
+            Assert.Contains(Resource(builder, "redis-local").Annotations, a => a.GetType().Name == "ExplicitStartupAnnotation");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("Secrets__quotes-dev", null);
+            Environment.SetEnvironmentVariable("Services__api__uses__log-level__default", null);
+        }
+    }
+
+    // Without Mode cloud the environment's Secrets__ variables are no source over the files.
+    [Fact]
+    public async Task UsualPortsWithoutCloud()
+    {
+        await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Sample_Stack_AppHost>(
+            ["--Secrets:quotes-dev=demo-key", "--Workspace:Contract=4", "--Workspace:Name=usual", $"--Workspace:ReposRoot={Path.Combine(SamplesDir, "repos")}",
+             "--Workspace:Ports=usual", "--cloud:skip:0=redis-local"]);
+
+        Assert.Equal(5100, Endpoint(builder, "web", "http").Port);
+        Assert.Equal("usual", (await Env(builder, "quotes"))["QUOTES_NAMESPACE"]);
+        Assert.DoesNotContain(Resource(builder, "redis-local").Annotations, a => a.GetType().Name == "ExplicitStartupAnnotation");
+    }
+
+    [Fact]
+    public async Task BadPorts()
+    {
+        var e = await Assert.ThrowsAnyAsync<Exception>(() => DistributedApplicationTestingBuilder.CreateAsync<Projects.Sample_Stack_AppHost>(
+            ["--Workspace:Contract=4", "--Workspace:Name=x", $"--Workspace:ReposRoot={SamplesDir}", "--Workspace:Ports=other"]));
+        Assert.Contains("\"Workspace:Ports\" is \"other\"", e.ToString());
+    }
+
     // A list in "ports" is a pool: a template that uses the endpoint takes a free port of it, shown in the dashboard too.
     [Fact]
     public async Task PoolEndpoint()
@@ -283,8 +337,8 @@ public class SampleStackTests
     public async Task UnknownContract()
     {
         var e = await Assert.ThrowsAnyAsync<Exception>(() => DistributedApplicationTestingBuilder.CreateAsync<Projects.Sample_Stack_AppHost>(
-            ["--Workspace:Contract=4", "--Workspace:Name=101-demo", $"--Workspace:ReposRoot={SamplesDir}", "--Workspace:PortStart=30000"]));
-        Assert.Contains("Contract 4", e.ToString());
+            ["--Workspace:Contract=5", "--Workspace:Name=101-demo", $"--Workspace:ReposRoot={SamplesDir}", "--Workspace:PortStart=30000"]));
+        Assert.Contains("Contract 5", e.ToString());
     }
 
     private static IEnumerable<string> Names(IDistributedApplicationTestingBuilder builder) => builder.Resources.Select(r => r.Name);

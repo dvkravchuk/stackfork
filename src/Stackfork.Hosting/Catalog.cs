@@ -68,7 +68,7 @@ internal sealed partial class Catalog
 
     // stack.jsonc is shared with the stackfork CLI: the library knows the CLI's section names and skips them.
     private static readonly string[] StackKeys = ["name", "root", "hooks"];
-    private static readonly string[] CliStackKeys = ["appHost", "repos", "workspace", "vpn", "tools", "snapshot", "rm", "doctor", "skills"];
+    private static readonly string[] CliStackKeys = ["appHost", "repos", "workspace", "vpn", "tools", "snapshot", "rm", "doctor", "skills", "cloud"];
     private static readonly string[] HookKeys = ["when", "up", "rm"];
     private static readonly string[] UseKeys = ["from", "default", "env", "envByTarget"];
     private static readonly string[] ServicesKeys = ["groups", "services"];
@@ -291,7 +291,7 @@ internal sealed partial class Catalog
                 if (offset < 0) errors.Add($"{where}: workspacePorts.{endpoint} must be 0 or more.");
                 else if (offsets.TryAdd(offset, $"{name}.{endpoint}") is false) errors.Add($"{where}: workspacePorts.{endpoint} = {offset} is also {offsets[offset]}.");
                 // The pins sit in the window before the range Aspire allocates the other ports from.
-                if (workspace is not null && range is [var first, var last] && int.TryParse(first, out var from) && int.TryParse(last, out var to)
+                if (workspace is { MovesPorts: true } && range is [var first, var last] && int.TryParse(first, out var from) && int.TryParse(last, out var to)
                     && workspace.PortStart + offset is var port && port >= from && port <= to)
                     errors.Add($"{where}: workspacePorts.{endpoint} = {offset} is port {port}, inside ASPIRE_PROXYLESS_ENDPOINT_PORT_RANGE {from}-{to}.");
             }
