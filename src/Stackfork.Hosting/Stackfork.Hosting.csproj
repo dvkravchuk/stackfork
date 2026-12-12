@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>true</IsPackable>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <PackageId>Stackfork.Hosting</PackageId>
     <Authors>Dmitry Kravchuk</Authors>
     <Description>Aspire AppHost support for stackfork: run the same stack as main or as an isolated per-task workspace with its own worktrees and ports.</Description>

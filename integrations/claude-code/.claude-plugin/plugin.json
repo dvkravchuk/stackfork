@@ -1,6 +1,6 @@
 {
   "name": "stackfork",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Skills that drive the sfk CLI, and a band above the prompt to create, open and switch stackfork workspaces (/workspace)",
   "author": { "name": "stackfork", "url": "https://github.com/dvkravchuk/stackfork" },
   "homepage": "https://dvkravchuk.github.io/stackfork/docs/agents/",

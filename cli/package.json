@@ -1,6 +1,6 @@
 {
   "name": "stackfork",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One isolated workspace per task: git worktrees of every repo and its own Aspire stack on its own ports.",
   "license": "MIT",
   "repository": {
