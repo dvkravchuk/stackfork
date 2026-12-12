@@ -174,12 +174,18 @@ Switch a dependency's target, start and stop services, edit the stack as a form,
 In Claude Code, the band sits right above the prompt: the workspace you are in, its state, its apps and what
 Doctor found, one click away.
 
-<img src="docs/public/band/band-apps.png" width="100%" alt="The stackfork band above the Claude Code prompt: workspace 101-demo, 2 of 3 apps running, with its apps listed: Aspire UI, web, api (unhealthy, with Restart) and quotes (not started, with Start).">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/band/band-apps-dark.png">
+  <img src="docs/public/band/band-apps-light.png" width="100%" alt="The stackfork band above the Claude Code prompt: workspace 101-demo, 2 of 3 apps running, with its apps listed: Aspire UI, web, api (unhealthy, with Restart) and quotes (not started, with Start).">
+</picture>
 
 <details>
 <summary>The Workspaces pane: every workspace of the stack as one row</summary>
 
-<img src="docs/public/band/band-pane.png" width="100%" alt="The Workspaces pane: main, 101-demo running with its apps, 102-quote-cache whose last start failed, and 103-price-rounding.">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/band/band-pane-dark.png">
+  <img src="docs/public/band/band-pane-light.png" width="100%" alt="The Workspaces pane: main, 101-demo running with its apps, 102-quote-cache whose last start failed, and 103-price-rounding.">
+</picture>
 
 </details>
 

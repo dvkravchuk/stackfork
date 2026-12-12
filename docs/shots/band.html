@@ -1,0 +1,187 @@
+<!doctype html>
+<!--
+  Source of docs/public/band/band-{apps,pane}-{light,dark}.png: the stackfork band and the
+  Workspaces pane as Claude Code shows them, with demo data. Open with ?theme=light|dark&view=apps|pane,
+  or run `node docs/shots/capture.mjs` to write all four images.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>stackfork band</title>
+<style>
+:root {
+	--bg: #1a1a19;
+	--band: #262624;
+	--row: #1f1f1e;
+	--row-line: #2f2e2c;
+	--btn: #3a3937;
+	--btn-line: transparent;
+	--ink: #e8e6e1;
+	--ink-2: #b8b5af;
+	--state: #9b9893;
+	--muted: #86837e;
+	--off: #8a8782;
+	--link: #7fa6f5;
+	--ok: #5fbf7f;
+	--bad: #e8877f;
+	--warn: #e3b25a;
+	--focus: #5a7fd0;
+	--here: #4a5f8f;
+	--here-ink: #a9c3fa;
+	--prompt-line: #3d3c39;
+	--prompt-bg: transparent;
+}
+:root[data-theme='light'] {
+	--bg: #faf9f5;
+	--band: #f0eee6;
+	--row: #ffffff;
+	--row-line: #e5e3da;
+	--btn: #ffffff;
+	--btn-line: #dad8ce;
+	--ink: #1f1e1d;
+	--ink-2: #5e5d59;
+	--state: #6b6a65;
+	--muted: #7a7973;
+	--off: #96948d;
+	--link: #2f62d0;
+	--ok: #2e9a57;
+	--bad: #c4483d;
+	--warn: #a87508;
+	--focus: #6b8fdc;
+	--here: #93ade6;
+	--here-ink: #2f5bbf;
+	--prompt-line: #dad8ce;
+	--prompt-bg: #ffffff;
+}
+* { box-sizing: border-box; }
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--ink);
+	font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif;
+	font-size: 14px;
+}
+.mono { font-family: ui-monospace, Menlo, 'DejaVu Sans Mono', monospace; font-size: 12px; }
+a { color: var(--link); text-decoration: none; }
+button {
+	font: inherit;
+	background: var(--btn);
+	border: 0;
+	box-shadow: inset 0 0 0 1px var(--btn-line);
+	border-radius: 9px;
+	padding: 6px 12px;
+	color: var(--ink);
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+button.ghost { background: transparent; box-shadow: none; color: var(--ink-2); }
+button.small { padding: 3px 10px; }
+button[aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--focus); }
+.top { display: flex; gap: 10px; align-items: center; }
+.grow { flex-grow: 1; }
+.name { font-weight: 600; }
+.state { color: var(--state); }
+.muted { color: var(--muted); }
+.ok { color: var(--ok); }
+.bad { color: var(--bad); }
+.off { color: var(--off); }
+.warn { color: var(--warn); }
+.apps { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; }
+.apps > div { display: flex; gap: 10px; align-items: center; min-height: 22px; }
+.apps .dot { width: 12px; margin-left: -22px; }
+.apps .app { width: 110px; }
+.apps .app.idle { color: var(--ink-2); }
+
+/* The band above the prompt */
+#apps { width: 824px; padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 10px; }
+.band { background: var(--band); border-radius: 14px; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 12px; }
+.prompt {
+	border: 1px solid var(--prompt-line);
+	background: var(--prompt-bg);
+	border-radius: 14px;
+	padding: 16px 18px;
+	color: var(--muted);
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+.prompt i { width: 28px; height: 28px; border-radius: 8px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--btn-line); }
+
+/* The Workspaces pane */
+#pane { width: 1040px; padding: 24px 28px; display: flex; flex-direction: column; gap: 12px; }
+.row { border: 1px solid var(--row-line); border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; gap: 12px; background: var(--row); }
+.row.here { border-color: var(--here); }
+.chip { border: 1px solid var(--here); border-radius: 6px; padding: 1px 6px; font-size: 12px; color: var(--here-ink); }
+</style>
+</head>
+<body>
+<div id="apps">
+	<div class="band">
+		<div class="top">
+			<span class="ok">●</span><span class="name">101-demo</span><span class="state">running · 2/3 apps</span>
+			<span class="grow"></span>
+			<button>VS Code</button><button>Chrome</button><button aria-expanded="true">Apps ▴</button>
+			<button aria-label="Doctor: 2 issues"><span class="warn">⚠ 2</span></button><button aria-label="More">⋯</button>
+		</div>
+		<div class="apps">
+			<div><a class="app">Aspire UI</a><span class="muted">every resource, logs, traces</span></div>
+			<div><span class="dot ok">●</span><a class="app">web</a><span class="muted mono">localhost:23000</span></div>
+			<div><span class="dot bad">●</span><a class="app">api</a><span class="muted mono">localhost:23011</span><span class="bad">unhealthy</span><button class="small">Restart</button></div>
+			<div><span class="dot off">○</span><span class="app idle">quotes</span><span class="muted">not started</span><button class="small">Start</button></div>
+		</div>
+	</div>
+	<div class="prompt"><span>Reply to Claude…</span><i aria-hidden="true"></i></div>
+</div>
+
+<div id="pane">
+	<div class="top" style="padding: 0 4px 4px">
+		<span class="name" style="font-size: 15px">Workspaces</span><span class="muted">4 · 1 running</span>
+		<span class="grow"></span>
+		<button aria-label="Doctor: 2 issues"><span class="warn">⚠ 2</span></button>
+		<button class="ghost">Refresh</button><button>+ New workspace</button>
+	</div>
+	<div class="row here">
+		<div class="top">
+			<span class="off">○</span><span class="name">main</span><span class="state">stopped</span><span class="chip">this session</span>
+			<span class="grow"></span><button>Up</button>
+		</div>
+	</div>
+	<div class="row">
+		<div class="top">
+			<span class="ok">●</span><span class="name">101-demo</span><span class="state">running · 2/3 apps</span>
+			<span class="grow"></span>
+			<button class="ghost">3 sessions ▾</button><button>VS Code</button><button>Chrome</button>
+			<button aria-expanded="true">Apps ▴</button><button aria-label="More">⋯</button>
+		</div>
+		<div class="apps">
+			<div><a class="app">Aspire UI</a><span class="muted">every resource, logs, traces</span></div>
+			<div><span class="dot ok">●</span><a class="app">web</a><span class="muted mono">localhost:23000</span></div>
+			<div><span class="dot ok">●</span><a class="app">api</a><span class="muted mono">localhost:23011</span></div>
+			<div><span class="dot off">○</span><span class="app idle">quotes</span><span class="muted">not started</span><button class="small">Start</button></div>
+		</div>
+	</div>
+	<div class="row">
+		<div class="top">
+			<span class="off">○</span><span class="name">102-quote-cache</span><span class="state">stopped</span>
+			<span class="grow"></span>
+			<button class="ghost">2 sessions ▾</button><button>VS Code</button><button>Up</button><button aria-label="More">⋯</button>
+		</div>
+		<div class="bad" style="padding-left: 20px">✕ Up failed: aspire start exited with code 2. The reason is in Doctor.</div>
+	</div>
+	<div class="row">
+		<div class="top">
+			<span class="off">○</span><span class="name">103-price-rounding</span><span class="state">stopped</span>
+			<span class="grow"></span>
+			<button class="ghost">1 session ▾</button><button>VS Code</button><button>Up</button><button aria-label="More">⋯</button>
+		</div>
+	</div>
+</div>
+<script>
+	const q = new URLSearchParams(location.search)
+	document.documentElement.dataset.theme = q.get('theme') === 'light' ? 'light' : 'dark'
+	const view = q.get('view')
+	if (view) for (const id of ['apps', 'pane']) if (id !== view) document.getElementById(id).remove()
+</script>
+</body>
+</html>
