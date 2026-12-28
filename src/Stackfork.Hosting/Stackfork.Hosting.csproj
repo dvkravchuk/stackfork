@@ -24,6 +24,8 @@
     <PackageReference Include="Aspire.Hosting" Version="17.0.1" />
     <PackageReference Include="Aspire.Hosting.JavaScript" Version="17.0.1" />
     <PackageReference Include="Aspire.Hosting.Python" Version="17.0.1" />
+    <!-- Aspire.Hosting 17.0.x brings 18.1.0, which has GHSA-r5w3-c3gf-w53h. Drop this once Aspire moves past it. -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>
