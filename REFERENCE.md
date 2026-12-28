@@ -512,8 +512,10 @@ A full run takes about two minutes. It needs zsh and POSIX stubs, so it runs on 
 builds the CLI and smoke-tests `node dist/cli.js --help` and `sfk --help` through npx (porting `run.zsh` to MSYS2,
 with `.cmd` twins of the stubs, is still to do).
 
-CI (`.github/workflows/ci.yml`, every push and pull request): macOS, Ubuntu and Windows, each on Node 22.13, 24 and 26:
+CI (`.github/workflows/ci.yml`, every push and pull request): Ubuntu and Windows, each on Node 22.13, 24 and 26:
 `npm ci`, the build and the tests above; then `dotnet build` of `Stackfork.Hosting`, its tests and `samples/setup.sh`.
+`.github/workflows/macos.yml` runs the same on macOS, for pull requests and `main`. A release does not wait for it,
+because GitHub cancels macOS jobs when it has no free runner: look at its last run before you tag.
 
 Releases: pushing a tag `v<semver>` runs `.github/workflows/release.yml`: CI as above, then
 `npm publish` of `cli/` at the tag's version (a prerelease under the `next` dist-tag), the `Stackfork.Hosting`
