@@ -4,6 +4,8 @@ Every release of the `stackfork` npm package, the `Stackfork.Hosting` NuGet pack
 
 <!-- Add a line under ### Breaking changes, ### Added, ### Changed or ### Fixed. A breaking change says what the user has to do. -->
 
+## 0.2.1 (2026-12-28)
+
 ### Added
 
 - Keywords on the npm package, so it shows up in npm search.
