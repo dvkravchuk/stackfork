@@ -1022,7 +1022,8 @@ follow_bg() { ( cd $T && exec env -i HOME=$H PATH=$TPATH USER=$USER TMPDIR=$TMPD
     $BIN ls --follow --json ) >$LOG/$1.out 2>$LOG/$1.err & }
 : > $CTL/follow.pids
 follow_bg follow2; FPID=$!
-for i in {1..100}; do [[ $(wc -l < $CTL/follow.pids) -ge 3 ]] && break; sleep 0.1; done
+# A follower writes its own pid a moment before the watcher saves it: kill only once all are in live.pids.
+for i in {1..100}; do [[ $(wc -l < $CTL/follow.pids) -ge 3 && $(sort $CTL/follow.pids) == $(sort $H/.stackfork/live.pids 2>/dev/null) ]] && break; sleep 0.1; done
 FOLLOWERS=(${(f)"$(<$CTL/follow.pids)"})
 kill -9 $FPID; wait $FPID 2>/dev/null
 touch $CTL/ps.fail
