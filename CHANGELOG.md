@@ -8,6 +8,10 @@ Every release of the `stackfork` npm package, the `Stackfork.Hosting` NuGet pack
 
 - Keywords on the npm package, so it shows up in npm search.
 
+### Changed
+
+- `Stackfork.Hosting` and the AppHost stackfork generates use Aspire 17.0.2 (was 17.0.1).
+
 ### Fixed
 
 - `Stackfork.Hosting` uses YamlDotNet 18.1.2 instead of the 18.1.0 that Aspire brings, which has a known vulnerability (GHSA-r5w3-c3gf-w53h).
