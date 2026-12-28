@@ -8,7 +8,7 @@ import { isFile } from './proc.js';
 
 // A stack without "appHost" in stack.jsonc is config files only: its Aspire AppHost is written here, into the snapshot
 // of a workspace or a folder of its own for main. stackfork.json tells the library where main's stack files are.
-const aspire = '17.0.1';
+const aspire = '17.0.2';
 
 function hostingProject(): string | undefined {
   const local = path.resolve(path.dirname(cliJs), '..', '..', 'src', 'Stackfork.Hosting', 'Stackfork.Hosting.csproj');

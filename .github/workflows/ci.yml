@@ -5,6 +5,10 @@ on:
     branches: ['**']
   pull_request:
   workflow_call:
+    inputs:
+      os:
+        description: JSON array of runner labels
+        type: string
 
 permissions:
   contents: read
@@ -14,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(inputs.os || '["ubuntu-latest", "windows-latest"]') }}
         node: ['22.13', '24', '26']
     runs-on: ${{ matrix.os }}
     defaults:
@@ -47,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(inputs.os || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -60,7 +64,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: dotnet tool install -g Aspire.Cli --version 17.0.1
+      - run: dotnet tool install -g Aspire.Cli --version 17.0.2
       - run: dotnet build src/Stackfork.Hosting -c Release
       - run: dotnet test src/Stackfork.Hosting.Tests
       - run: sh samples/setup.sh "$RUNNER_TEMP/demo"

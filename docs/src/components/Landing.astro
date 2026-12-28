@@ -169,11 +169,11 @@ const madeFor = [
 				<tbody>
 					<tr><th scope="row">Runs services as</th><td class="us">processes or containers</td><td>processes or containers</td><td>containers</td><td>one container</td></tr>
 					<tr><th scope="row">Several repos at once</th><td class="us">yes, one stack over many</td><td>by paths in code</td><td>by build contexts</td><td>usually one</td></tr>
-					<tr><th scope="row">A copy per task</th><td class="us">yes: worktrees, ports, stack</td><td>no</td><td>by hand</td><td>one per container</td></tr>
-					<tr><th scope="row">Port isolation</th><td class="us">automatic, per task</td><td>no</td><td>by hand</td><td>inside the container</td></tr>
+					<tr><th scope="row">A copy per task</th><td class="us">one command: worktrees, ports, stack</td><td>a worktree plus <code>--isolated</code></td><td>by hand</td><td>one per container</td></tr>
+					<tr><th scope="row">Port isolation</th><td class="us">automatic, a range per task</td><td>random ports with <code>--isolated</code></td><td>by hand</td><td>inside the container</td></tr>
 					<tr><th scope="row">One dependency local, rest on dev</th><td class="us">yes, switched live</td><td>code you write</td><td>edit env files</td><td>edit env files</td></tr>
 					<tr><th scope="row">Secrets</th><td class="us">one file outside the repos</td><td>user secrets</td><td><code>.env</code> files</td><td>env and mounts</td></tr>
-					<tr><th scope="row">Agent controls</th><td class="us">skill, guardrails, <code>--json</code></td><td>MCP for one AppHost</td><td>none</td><td>none</td></tr>
+					<tr><th scope="row">Agent controls</th><td class="us">skill, guardrails, <code>--json</code></td><td>skills and MCP for an AppHost</td><td>none</td><td>none</td></tr>
 					<tr><th scope="row">Docker</th><td class="us">only for containers</td><td>only for containers</td><td>required</td><td>required</td></tr>
 				</tbody>
 			</table>
@@ -610,6 +610,7 @@ const madeFor = [
 		font-weight: 600;
 	}
 	.cmp code {
+		white-space: nowrap;
 		font-size: 12.5px;
 	}
 	.cmp-more {
