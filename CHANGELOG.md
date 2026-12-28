@@ -4,8 +4,13 @@ Every release of the `stackfork` npm package, the `Stackfork.Hosting` NuGet pack
 
 <!-- Add a line under ### Breaking changes, ### Added, ### Changed or ### Fixed. A breaking change says what the user has to do. -->
 
+### Added
+
+- Keywords on the npm package, so it shows up in npm search.
+
 ### Fixed
 
+- README and docs: the comparison with plain Aspire covers `aspire start --isolated`, Aspire's agent skills and its Go AppHost, and says that Tilt can run without a cluster.
 - The docs site shows the stackfork icon in Safari instead of a letter placeholder.
 
 ## 0.2.0 (2026-12-12)

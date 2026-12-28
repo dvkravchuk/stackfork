@@ -9,24 +9,32 @@ stackfork sits on top of Aspire and next to the tools you may already use. It is
 
 | | stackfork | Plain Aspire | Docker Compose | Devcontainers | Tilt, Skaffold | Worktree scripts |
 | --- | --- | --- | --- | --- | --- | --- |
-| Runs services as | processes or containers | processes or containers | containers | one container (or a compose) | containers on Kubernetes | whatever you script |
-| Defined in | JSONC files | C# or TypeScript code | YAML | JSON and Dockerfiles | config plus manifests | shell |
+| Runs services as | processes or containers | processes or containers | containers | one container (or a compose) | containers, usually on Kubernetes | whatever you script |
+| Defined in | JSONC files | C#, TypeScript or Go code | YAML | JSON and Dockerfiles | config plus manifests | shell |
 | Several repos | yes, one stack over many | yes, by paths you code | yes, by build contexts | usually one | yes | yes |
-| Copy per task | yes: worktrees, snapshot, ports | no | by project name, ports by hand | one per container | per namespace | worktrees only |
-| Port isolation | automatic window per task | no | by hand | in the container | in the cluster | by hand |
+| Copy per task | one command: worktrees, snapshot, ports | a worktree plus `--isolated` | by project name, ports by hand | one per container | per namespace | worktrees only |
+| Port isolation | automatic window per task | random ports with `--isolated` | by hand | in the container | in the cluster | by hand |
 | Local or dev per dependency | yes, switched live | by code you write | by editing env | by editing env | by profiles | no |
 | Secrets | one gitignored file, never in a repo | user secrets, parameters | `.env` files | env and mounts | Kubernetes secrets | your own |
 | Logs and traces | Aspire dashboard plus `sfk` for agents | Aspire dashboard | `docker logs` | in the container | per tool | none |
-| Agent controls | skill, guardrails, `--json` | Aspire MCP for one AppHost | none of its own | none of its own | none of its own | none |
-| Needs | .NET SDK, Aspire CLI, Node | .NET SDK, Aspire CLI | Docker | Docker and an editor | Docker and a cluster | git |
+| Agent controls | skill, guardrails, `--json` | Aspire skills and MCP for an AppHost | none of its own | none of its own | none of its own | none |
+| Needs | .NET SDK, Aspire CLI, Node | Aspire CLI and the .NET SDK, Node or Go | Docker | Docker and an editor | usually Docker and a cluster | git |
 
 ## Plain Aspire
 
 Aspire runs a distributed app locally with a dashboard, logs and traces. stackfork uses it for all of that.
 
-What stackfork adds: you describe services in files instead of AppHost code, every workspace gets its own copy of the AppHost on its own ports over its own worktrees, dependencies switch between local and deployed environments, and the agent gets commands and guardrails that never pick the wrong AppHost.
+It can also run copies side by side: `aspire start --isolated` gives an AppHost in another folder, such as a git worktree, random ports and its own user secrets. `aspire agent init` sets up Aspire's skills, and its MCP server if you want it, for your agent. stackfork starts every workspace with `--isolated` too.
 
-Choose plain Aspire when one repo holds the whole app, you run one copy at a time, and you like writing the AppHost in code. You can also keep your AppHost and add `AddStack()` to it: see [Use your own AppHost](/stackfork/docs/guides/apphost/).
+What stackfork adds:
+
+- **Every repo at once.** One command makes a worktree of each repo in the stack and a snapshot of the AppHost over them. With plain Aspire you add the worktrees and keep the paths between them right yourself.
+- **Ports that stay put.** A workspace keeps its window of ports, and an endpoint you pin keeps the same port after a restart, so app links still work.
+- **Targets.** A dependency switches between local and deployed environments while the stack runs.
+- **Files instead of code.** You describe services in JSONC, and stackfork writes the AppHost.
+- **Guardrails.** `sfk aspire` always acts on the workspace's own AppHost, and with [the guardrails on](/stackfork/docs/install/#turn-on-the-agent-guardrails) Claude Code can't edit your main checkouts from a workspace.
+
+Choose plain Aspire when one repo holds the whole app and you like writing the AppHost in code. For parallel copies of it, a worktree and `--isolated` are enough. You can also keep your AppHost and add `AddStack()` to it: see [Use your own AppHost](/stackfork/docs/guides/apphost/).
 
 ## Docker Compose
 
@@ -46,7 +54,7 @@ Choose a devcontainer for a reproducible environment per repo, or when a machine
 
 ## Tilt and Skaffold
 
-These build and deploy to a Kubernetes cluster as you edit, close to how production runs.
+These build and deploy to a Kubernetes cluster as you edit, close to how production runs. Tilt can also run a Docker Compose file and local processes, with no cluster.
 
 stackfork needs no cluster. It runs each service the way you run it from the IDE, and points the rest at your shared dev or stage environments.
 

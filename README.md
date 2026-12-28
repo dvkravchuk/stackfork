@@ -60,17 +60,18 @@ runs in, with direct access to the services, their logs and traces, and the swit
 ## Compared with
 
 stackfork builds on Aspire and sits next to the tools you may already use. It solves one problem: a multi-repo system,
-run locally once per task, with an agent at the controls.
+run locally once per task, with an agent at the controls. If one repo holds your whole app, a git worktree and
+`aspire start --isolated` may be all you need.
 
 |  | stackfork | Plain Aspire | Docker Compose | Devcontainers |
 | --- | --- | --- | --- | --- |
 | **Runs services as** | **processes or containers** | processes or containers | containers | one container |
 | **Several repos at once** | **yes, one stack over many** | by paths in code | by build contexts | usually one |
-| **A copy per task** | **yes: worktrees, ports, stack** | no | by hand | one per container |
-| **Port isolation** | **automatic, per task** | no | by hand | inside the container |
+| **A copy per task** | **one command: worktrees, ports, stack** | a worktree plus `--isolated` | by hand | one per container |
+| **Port isolation** | **automatic, a range per task** | random ports with `--isolated` | by hand | inside the container |
 | **One dependency local, rest on dev** | **yes, switched live** | code you write | edit env files | edit env files |
 | **Secrets** | **one file outside the repos** | user secrets | `.env` files | env and mounts |
-| **Agent controls** | **skill, guardrails, `--json`** | MCP for one AppHost | none | none |
+| **Agent controls** | **skill, guardrails, `--json`** | skills and MCP for an AppHost | none | none |
 | **Docker** | **only for containers** | only for containers | required | required |
 
 More, including Tilt, Skaffold and worktree scripts, and when to pick each: [Comparison](https://dvkravchuk.github.io/stackfork/docs/help/comparison/).
